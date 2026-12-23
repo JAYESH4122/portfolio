@@ -42,7 +42,7 @@ export default function ParticleField() {
     particlesRef.current = particles;
   }, []);
 
-  const animate = useCallback(() => {
+  const drawFrame = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -114,7 +114,6 @@ export default function ParticleField() {
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    animationRef.current = requestAnimationFrame(animate);
   }, []);
 
   useEffect(() => {
@@ -142,8 +141,16 @@ export default function ParticleField() {
       mouseRef.current = { x: -1000, y: -1000 };
     };
 
+    // The hero is opaque and sits on top: no point drawing while it fills the screen.
+    const hero = document.querySelector("[data-section='hero']");
+    const covered = () => !!hero && hero.getBoundingClientRect().bottom >= window.innerHeight;
+    const loop = () => {
+      if (!covered()) drawFrame();
+      animationRef.current = requestAnimationFrame(loop);
+    };
+
     resize();
-    animationRef.current = requestAnimationFrame(animate);
+    animationRef.current = requestAnimationFrame(loop);
 
     window.addEventListener("resize", resize);
     window.addEventListener("mousemove", handleMouseMove);
@@ -155,7 +162,7 @@ export default function ParticleField() {
       window.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseleave", handleMouseLeave);
     };
-  }, [animate, initParticles]);
+  }, [drawFrame, initParticles]);
 
   return (
     <canvas

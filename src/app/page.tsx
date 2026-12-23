@@ -23,50 +23,28 @@ const GlowCursor = dynamic(() => import("@/components/GlowCursor"), {
 
 export default function Home() {
   const mainRef = useRef<HTMLElement>(null);
-  const heroConnectorRef = useRef<HTMLDivElement>(null);
-  const heroConnectorGlowRef = useRef<HTMLDivElement>(null);
-  const techConnectorRef = useRef<HTMLDivElement>(null);
-  const techConnectorGlowRef = useRef<HTMLDivElement>(null);
+  const connectorRef = useRef<HTMLDivElement>(null);
+  const connectorGlowRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
     () => {
       const main = mainRef.current;
       if (!main) return;
 
-      const hero = main.querySelector("[data-section='hero']");
       const techStack = main.querySelector("[data-section='tech-stack']");
       const projects = main.querySelector("[data-section='projects']");
       const contact = main.querySelector("[data-section='contact']");
-      const heroConnector = heroConnectorRef.current;
-      const heroConnectorGlow = heroConnectorGlowRef.current;
-      const techConnector = techConnectorRef.current;
-      const techConnectorGlow = techConnectorGlowRef.current;
+      const connector = connectorRef.current;
+      const connectorGlow = connectorGlowRef.current;
 
-      if (!hero || !techStack || !heroConnector || !heroConnectorGlow) return;
+      if (!techStack || !connector || !connectorGlow) return;
 
-      // ─── HERO → TECH STACK CONNECTOR ───────────────────────────────────
-      const heroExitTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: hero,
-          start: "60% top",
-          end: "bottom top",
-          scrub: 1.2,
-        },
+      // ─── WORK → TECH STACK CONNECTOR ───────────────────────────────────
+      const connectorTl = gsap.timeline({
+        scrollTrigger: { trigger: connector, start: "top bottom", end: "bottom 40%", scrub: 1.2 },
       });
-
-      heroExitTl.fromTo(
-        heroConnector,
-        { scaleY: 0, opacity: 0 },
-        { scaleY: 1, opacity: 1, duration: 1, ease: "none" },
-        0
-      );
-
-      heroExitTl.fromTo(
-        heroConnectorGlow,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.6, ease: "power2.in" },
-        0.3
-      );
+      connectorTl.fromTo(connector, { scaleY: 0, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 1, ease: "none" }, 0);
+      connectorTl.fromTo(connectorGlow, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.in" }, 0.3);
 
       // ─── TECH STACK ENTRANCE ───────────────────────────────────────────
       const techHeader = techStack.querySelector("[data-tech-header]");
@@ -82,7 +60,7 @@ export default function Home() {
             duration: 1,
             ease: "power3.out",
             scrollTrigger: {
-              trigger: heroConnector,
+              trigger: connector,
               start: "bottom 90%",
               toggleActions: "play none none none",
             },
@@ -108,39 +86,6 @@ export default function Home() {
               toggleActions: "play none none none",
             },
           }
-        );
-      }
-
-      // ─── TECH STACK EXIT PARALLAX ──────────────────────────────────────
-      if (techStack && techConnector && techConnectorGlow) {
-        const techExitTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: techStack,
-            start: "70% center",
-            end: "bottom top",
-            scrub: 1,
-          },
-        });
-
-        techExitTl.fromTo(
-          techStack,
-          { opacity: 1 },
-          { opacity: 0.4, ease: "none" },
-          0
-        );
-
-        techExitTl.fromTo(
-          techConnector,
-          { scaleY: 0, opacity: 0 },
-          { scaleY: 1, opacity: 1, duration: 1, ease: "none" },
-          0.2
-        );
-
-        techExitTl.fromTo(
-          techConnectorGlow,
-          { opacity: 0 },
-          { opacity: 1, duration: 0.5, ease: "power2.in" },
-          0.4
         );
       }
 
@@ -204,11 +149,13 @@ export default function Home() {
       <GlowCursor />
       <HeroSection />
 
-      {/* ─── HERO → TECH CONNECTOR ─── */}
+      <WorkPreview />
+
+      {/* ─── WORK → TECH CONNECTOR ─── */}
       <div className="relative flex justify-center">
         <div className="relative h-32 sm:h-40 md:h-48 flex flex-col items-center">
           <div
-            ref={heroConnectorRef}
+            ref={connectorRef}
             className="w-px h-full origin-top"
             style={{
               background:
@@ -216,7 +163,7 @@ export default function Home() {
             }}
           />
           <div
-            ref={heroConnectorGlowRef}
+            ref={connectorGlowRef}
             className="absolute inset-0 w-[3px] -left-px opacity-0"
             style={{
               background:
@@ -229,32 +176,6 @@ export default function Home() {
       </div>
 
       <TechStack />
-
-      {/* ─── TECH → PROJECTS CONNECTOR ─── */}
-      <div className="relative flex justify-center">
-        <div className="relative h-24 sm:h-32 md:h-40 flex flex-col items-center">
-          <div
-            ref={techConnectorRef}
-            className="w-px h-full origin-top"
-            style={{
-              background:
-                "linear-gradient(to bottom, rgba(34,211,238,0.4), rgba(139,92,246,0.5), rgba(236,72,153,0.3))",
-            }}
-          />
-          <div
-            ref={techConnectorGlowRef}
-            className="absolute inset-0 w-[3px] -left-px opacity-0"
-            style={{
-              background:
-                "linear-gradient(to bottom, rgba(34,211,238,0.2), rgba(139,92,246,0.25), rgba(236,72,153,0.15))",
-              filter: "blur(4px)",
-            }}
-          />
-          <div className="mt-1 w-1.5 h-1.5 rotate-45 bg-violet-400/60 shadow-[0_0_8px_rgba(139,92,246,0.6)]" />
-        </div>
-      </div>
-
-      <WorkPreview />
       <ContactSection />
     </main>
   );

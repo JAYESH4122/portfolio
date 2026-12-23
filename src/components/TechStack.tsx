@@ -115,10 +115,7 @@ function useTextScramble(text: string, isActive: boolean) {
   const frameRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!isActive) {
-      setDisplay(text);
-      return;
-    }
+    if (!isActive) return;
 
     let iteration = 0;
     const maxIterations = text.length;
@@ -145,7 +142,7 @@ function useTextScramble(text: string, isActive: boolean) {
     return () => cancelAnimationFrame(frameRef.current);
   }, [isActive, text]);
 
-  return display;
+  return isActive ? display : text;
 }
 
 function Crosshairs({ visible }: { visible: boolean }) {

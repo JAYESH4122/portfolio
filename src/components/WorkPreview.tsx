@@ -15,8 +15,9 @@ interface ProjectItem {
   tech: string[];
   assetCode: string;
   status: string;
-  demoUrl: string;
-  sourceUrl: string;
+  /** Leave out until there is a real address: the button is hidden without one. */
+  demoUrl?: string;
+  sourceUrl?: string;
 }
 
 const projects: ProjectItem[] = [
@@ -28,8 +29,6 @@ const projects: ProjectItem[] = [
     tech: ["Next.js", "TypeScript", "Stripe", "Prisma", "Tailwind CSS", "Vercel"],
     assetCode: "OP_NEXUS.001",
     status: "DEPLOYED",
-    demoUrl: "#",
-    sourceUrl: "#",
   },
   {
     title: "Sentinel Dashboard",
@@ -39,8 +38,6 @@ const projects: ProjectItem[] = [
     tech: ["React", "Node.js", "PostgreSQL", "D3.js", "Docker", "Redis"],
     assetCode: "OP_SNTL.002",
     status: "PRODUCTION",
-    demoUrl: "#",
-    sourceUrl: "#",
   },
   {
     title: "Phantom Studio",
@@ -50,8 +47,6 @@ const projects: ProjectItem[] = [
     tech: ["Python", "OpenAI", "Next.js", "MongoDB", "AWS Lambda", "GSAP"],
     assetCode: "OP_PHNTM.003",
     status: "BETA",
-    demoUrl: "#",
-    sourceUrl: "#",
   },
 ];
 
@@ -196,22 +191,24 @@ function ProjectCard({ project, index }: { project: ProjectItem; index: number }
         </div>
 
         {/* Action buttons */}
+        {(project.demoUrl || project.sourceUrl) && (
         <div className="flex items-center gap-3 pt-4 border-t border-white/[0.05]">
-          <a
+          {project.demoUrl && <a
             href={project.demoUrl}
             className="inline-flex items-center gap-2 px-4 py-2 rounded border border-violet-500/30 bg-violet-500/5 text-[10px] font-mono uppercase tracking-[0.2em] text-violet-300/80 hover:bg-violet-500/10 hover:border-violet-500/50 hover:text-violet-200 transition-all duration-300"
           >
             <span className="w-1 h-1 rounded-full bg-violet-400 shadow-[0_0_4px_rgba(139,92,246,0.8)]" />
             Live Application
-          </a>
-          <a
+          </a>}
+          {project.sourceUrl && <a
             href={project.sourceUrl}
             className="inline-flex items-center gap-2 px-4 py-2 rounded border border-white/10 bg-white/[0.02] text-[10px] font-mono uppercase tracking-[0.2em] text-zinc-400 hover:bg-white/[0.05] hover:border-white/20 hover:text-white/80 transition-all duration-300"
           >
             <span className="w-1 h-1 rounded-full bg-white/40" />
             View Source
-          </a>
+          </a>}
         </div>
+        )}
       </div>
     </div>
   );
