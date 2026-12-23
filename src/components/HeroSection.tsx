@@ -126,7 +126,7 @@ export default function HeroSection() {
           </header>
 
           <div className="flex items-end justify-between gap-6">
-            <p className="max-w-[11em] text-xl leading-tight text-balance sm:text-2xl lg:text-[1.6rem]">
+            <p className="max-w-[15em] text-xl [@media(max-height:600px)]:text-base! leading-tight text-balance sm:text-2xl lg:text-[1.6rem]">
               {DETAILS.tagline}
             </p>
             <p className="text-[15px] font-bold sm:text-base lg:text-[17px]">Scroll</p>

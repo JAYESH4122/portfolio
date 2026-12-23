@@ -1,8 +1,8 @@
 /** Your details. Everything the hero says about you comes from here. */
 export const DETAILS = {
-  name: "Your name",
-  role: "Your role",
-  tagline: "Your tagline",
+  name: "Jayesh PJ",
+  role: "Full-stack developer",
+  tagline: "Pixel-perfect interactive experiences, from concept to production.",
   menu: [
     { label: "Work", href: "#work" },
     { label: "About", href: "#about" },
