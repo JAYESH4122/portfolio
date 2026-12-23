@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Four portfolio directions</title>
+<meta name="claude:search" content="A design review page comparing four live 3D directions for a developer's portfolio: knitted wool, a darkroom print, a stone stepwell and steel shop shutters, all in charcoal and white with giant condensed type. Each has a draggable desktop and phone scene, stills, strengths, weakness and build difficulty, plus eight scored ideas and a recommendation.">
+<style>
+@font-face{font-family:Anton;src:url(assets/fonts/Anton.woff2)}
+@font-face{font-family:Archivo;src:url(assets/fonts/Archivo.woff2);font-weight:100 900;font-stretch:62% 125%}
+:root{color-scheme:dark;--bg:#18181a;--deep:#0f0f11;--ink:#f3f2ef;--soft:#b9b9bd;--line:#3b3b40}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.4vw,52px)}h2{font-size:clamp(34px,4.4vw,52px)}h3{font-size:24px}
+p{margin:0;max-width:68ch}a{color:inherit}
+.in{max-width:1320px;margin:auto;padding:0 clamp(16px,3vw,40px)}
+header{padding:28px 0 22px}header .in{display:grid;grid-template-columns:auto minmax(0,46ch);justify-content:space-between;align-items:end;gap:14px 40px}
+header p{color:var(--soft)}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--deep)}
+.four a{position:relative;display:block;height:min(74vh,720px);min-height:420px;text-decoration:none;overflow:hidden}
+.v{position:absolute;inset:0;background-size:cover;background-position:center}
+canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .4s}canvas.on{opacity:1}
+.four b{position:absolute;left:0;right:0;bottom:0;padding:60px 16px 14px;font:400 22px/1.1 Anton,Impact,sans-serif;background:linear-gradient(#0000,#0b0b0dee 70%)}
+.four b span{display:block;font:500 14px/1.35 Archivo,sans-serif;color:var(--soft);margin-top:5px}
+section{padding:clamp(56px,7vw,96px) 0 0}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px 40px;align-items:end;margin-bottom:22px}.top p{font-size:19px;line-height:1.45}
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.4621fr);gap:12px;align-items:start}
+.desk{position:relative;aspect-ratio:16/10;background:var(--deep);cursor:grab;overflow:hidden;touch-action:pan-y}.desk:active{cursor:grabbing}
+.phone{position:relative;aspect-ratio:390/844;background:var(--deep);overflow:hidden;border-radius:22px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:12px 0 26px}
+button{font:600 16px Archivo,sans-serif;color:var(--ink);background:none;border:2px solid var(--ink);border-radius:99px;min-height:44px;padding:0 20px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+input[type=range]{flex:1 1 200px;height:44px;accent-color:#f3f2ef}
+.ctl em{font-style:normal;color:var(--soft);flex-basis:100%}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 32px}.facts h3{font:700 16px Archivo,sans-serif;margin-bottom:4px}.facts p{color:var(--soft)}
+.stills{display:grid;grid-template-columns:repeat(3,16fr) repeat(3,4.62fr);gap:8px;margin-top:28px}.stills img{display:block;width:100%;height:100%;object-fit:cover}
+.pick{margin-top:clamp(64px,8vw,110px);padding:clamp(48px,6vw,84px) 0;background:var(--ink);color:#121214}.pick .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 48px;align-items:center}.pick img{width:100%;display:block}.pick p+p{margin-top:12px}.pick h2{margin-bottom:16px}
+.scroll{overflow-x:auto;margin-top:22px}table{border-collapse:collapse;width:100%;min-width:760px;font-variant-numeric:tabular-nums}th,td{padding:11px 10px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}td:last-child,th:last-child{text-align:left;color:var(--soft);padding-left:22px;width:32%}tr.k td{font-weight:700}tr.k td:last-child{font-weight:400}tr:not(.k) td{color:var(--soft)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:18px 0;font:400 24px/1.15 Anton,Impact,sans-serif;min-height:44px}summary span{display:block;font:400 16px/1.5 Archivo,sans-serif;color:var(--soft);margin-top:4px;max-width:80ch}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 48px;margin:4px 0 28px}dt{font-weight:700}dd{margin:0;color:var(--soft)}
+#note{color:var(--soft)}footer{padding:44px 0 60px;color:var(--soft)}
+@media(max-width:900px){header .in,.top,.pick .in,dl{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.stills{grid-template-columns:repeat(3,minmax(0,1fr))}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.four a{height:62vh;min-height:360px}}
+@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.phone{height:auto;width:min(270px,76vw);margin:auto}.facts{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><div class="in"><h1>Jayesh PJ: four directions</h1><p>One mood, charcoal with giant white type and a single hard light. Four different worlds inside it. Your photo appears in the hero only, then leaves. All scenes are live 3D: hover to move, open one to play it.</p></div></header>
+<nav class="four" id="four" aria-label="Concepts"></nav>
+<main id="main"></main>
+<div class="pick" id="pick"><div class="in"><img src="stills/darkroom-d-hero.webp" alt="Developer concept: a print of Jayesh PJ lying in a tray of liquid"><div><h2>My pick: Developer</h2>
+<p>You are a developer, and the site develops. It is the only idea here where the concept is your job title, so people will get it, remember it and repeat it.</p>
+<p>It also solves the photo properly. In the other three you stand in front of a world. Here you are a photograph in a room made for photographs, so nothing can look pasted on.</p>
+<p>It is the lightest to draw on a phone, and new projects are easy to add: each one is a new print. Its main weakness is a quiet palette of motion, so the liquid has to feel right. I would spend the first week of the build only on that.</p>
+<p><b>Second choice: Stepwell,</b> if you want sheer scale over wit.</p></div></div></div>
+<section><div class="in"><h2>All eight ideas, scored</h2><div class="scroll"><table><thead><tr><th>Idea<th>Original<th>Impact<th>Clear<th>Fits you<th>Phone speed<th>Buildable<th>Total<th>Verdict</thead><tbody id="score"></tbody></table></div></div></section>
+<section><div class="in"><h2>The eight ideas in full</h2><p style="color:var(--soft);margin:12px 0 14px">You asked mid-way for this charcoal theme, so every idea is described in it. Each could still take colour later.</p><div id="ideas"></div></div></section>
+<footer><div class="in"><p id="note"></p><p>Name, role, projects and skills come from your existing site. The project figures (12k+ SKUs, 2M+ events a day) are quoted from it too, so check that you can stand behind them. Your photo is only cut out and lit evenly; no face pixels were redrawn.</p></div></footer>
+<script type="module" src="page.js"></script></body></html>
