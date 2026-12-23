@@ -293,7 +293,7 @@ export default function ContactSection() {
                   Your message has been sent. Thank you for getting in touch.
                 </p>
                 <span className="mt-6 text-[8px] font-mono text-emerald-400/50 tracking-[0.3em] uppercase">
-                  STATUS: DELIVERED
+                  STATUS: SENT
                 </span>
               </motion.div>
             ) : (
