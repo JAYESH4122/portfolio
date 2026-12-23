@@ -9,29 +9,33 @@ interface Props {
   sliderRef: RefObject<HTMLInputElement | null>;
 }
 
+const TIERS = ["all effects", "no air ripple", "half dust", "lower resolution"];
+
 /** ?debug=1. The slider scrolls the page, so scroll stays the only source of progress. */
 export default function DebugPanel({ scene, sectionRef, sliderRef }: Props) {
-  const fpsRef = useRef<HTMLOutputElement>(null);
+  const readout = useRef<HTMLOutputElement>(null);
 
   useEffect(() => {
     if (!scene) return;
     let frames = 0;
     let total = 0;
-    scene.setContinuous(true, (ms) => {
+    scene.setMonitor(({ ms, calls, tier, progress }) => {
       frames++;
       total += ms;
+      const output = readout.current;
+      if (!output) return;
+      output.dataset.progress = String(progress);
       if (total < 500) return;
-      if (fpsRef.current) fpsRef.current.value = `${Math.round((frames * 1000) / total)} FPS`;
+      output.dataset.calls = String(calls);
+      output.value = `${Math.round((frames * 1000) / total)} FPS · ${calls} draws · ${TIERS[tier]}`;
       frames = total = 0;
     });
-    return () => scene.setContinuous(false);
+    return () => scene.setMonitor();
   }, [scene]);
 
   return (
-    <div className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-3 rounded bg-black/80 px-3 py-2 text-xs text-white tabular-nums">
-      <output ref={fpsRef} className="w-14">
-        – FPS
-      </output>
+    <div data-debug className="absolute left-1/2 top-3 z-20 flex w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded bg-black/80 px-3 py-2 text-xs text-white tabular-nums">
+      <output ref={readout}>– FPS</output>
       <input
         ref={sliderRef}
         type="range"
