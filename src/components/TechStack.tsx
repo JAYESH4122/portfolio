@@ -402,6 +402,7 @@ export default function TechStack() {
 
   return (
     <section
+      id="about"
       ref={sectionRef}
       data-section="tech-stack"
       className="relative w-full py-16 sm:py-24 md:py-32 lg:py-40 overflow-hidden"
