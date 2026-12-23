@@ -54,18 +54,25 @@ export const letterFragment = /* glsl */ `
     float pool = 1.0 - 0.08 * smoothstep(0.1, 1.1, length((f - vec2(-0.36, 0.28)) * vec2(1.0, 0.9)));
 
     // Faint horizontal brushing on the faces.
-    float brush = hash(vec2(floor(vWorld.y * 70.0), floor(vWorld.x * 0.8))) - 0.5;
+    // Each stroke starts and ends at its own place, so no seams line up.
+    float row = floor(vWorld.y * 70.0);
+    float along = vWorld.x * 0.8 + hash(vec2(row, 7.0)) * 9.0;
+    float cell = floor(along);
+    float brush = mix(hash(vec2(row, cell)), hash(vec2(row, cell + 1.0)), smoothstep(0.0, 1.0, along - cell)) - 0.5;
     float fw = fwidth(vWorld.y * 70.0);
-    float front = 0.885 * pool + brush * 0.022 * (1.0 - smoothstep(0.4, 1.0, fw));
+    float front = (0.885 - 0.045 * smoothstep(0.2, -0.3, f.y)) * pool + brush * 0.022 * (1.0 - smoothstep(0.4, 1.0, fw));
 
     // Sides: lit from the upper left, sinking into shade towards the wall.
     float back = clamp(-vWorld.z / uDepth, 0.0, 1.0);
-    float side = 0.68 + 0.10 * dot(n.xy, vec2(-0.62, 0.78));
-    side *= mix(1.0, 0.70, smoothstep(0.0, 1.0, back)) * pool;
+    float side = 0.69 + 0.10 * dot(n.xy, vec2(-0.75, 0.55));
+    side *= mix(1.0, 0.76, smoothstep(0.0, 1.0, back)) * pool;
 
     float v = mix(side, front, facing);
+    // The bevel catches the key light along its top and left edges.
+    float bevel = smoothstep(0.30, 0.55, n.z) * (1.0 - smoothstep(0.90, 0.985, n.z));
+    v += bevel * (0.10 + 0.16 * dot(n.xy, vec2(-0.55, 0.83)));
     v *= 1.0 - 0.42 * personShadow(vWorld);
-    gl_FragColor = vec4(vec3(v) * vec3(1.0, 0.998, 0.99) + dither(), 1.0);
+    gl_FragColor = vec4(vec3(v) + dither(), 1.0);
   }
 `;
 
@@ -87,13 +94,13 @@ export const wallFragment = /* glsl */ `
   void main() {
     vec2 f = (vWorld.xy - uFrameCenter) / uFrameSize;
     float glow = exp(-3.4 * dot((f - vec2(-0.12, 0.16)) * vec2(1.0, 1.05), (f - vec2(-0.12, 0.16)) * vec2(1.0, 1.05)));
-    float v = mix(0.075, 0.232, glow);
+    float v = mix(0.095, 0.240, glow);
     // Light grazing the wall by the first letter.
     vec2 g = vWorld.xy - uGraze;
-    v += 0.055 * exp(-0.8 * dot(g, g));
+    v += 0.065 * exp(-0.9 * dot(g, g));
 
     float s = texture2D(uShadow, (vWorld.xy - uShadowRect.xy) / uShadowRect.zw + 0.5).r;
-    v *= 1.0 - 0.46 * s;
+    v *= 1.0 - 0.42 * s;
     v *= 1.0 - 0.28 * personShadow(vWorld);
     gl_FragColor = vec4(vec3(v) * vec3(0.985, 0.985, 1.02) + dither(), 1.0);
   }
@@ -112,7 +119,14 @@ export const personFragment = /* glsl */ `
   varying vec2 vUv;
   uniform sampler2D uPhoto;
   void main() {
-    gl_FragColor = texture2D(uPhoto, vUv);
+    vec4 photo = texture2D(uPhoto, vUv);
+    // Grade the clothes down to the reference's deep blacks. Fades out below the
+    // collar, so the face and neck are never touched.
+    float clothes = 1.0 - smoothstep(0.52, 0.66, vUv.y);
+    float a = max(photo.a, 0.001);
+    vec3 c = photo.rgb / a;
+    c = mix(c, c * smoothstep(-0.10, 0.62, c), clothes);
+    gl_FragColor = vec4(c * photo.a, photo.a);
   }
 `;
 

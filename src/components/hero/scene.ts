@@ -195,7 +195,7 @@ export async function createHeroScene(host: HTMLElement, { onReady }: Options): 
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
     wall.visible = person.visible = true;
-    const softness = 0.012; // world units per blur tap
+    const softness = 0.0085; // world units per blur tap
     blur(shadowTarget, shadowScratch, softness / width, softness / height);
   }
 

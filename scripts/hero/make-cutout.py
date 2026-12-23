@@ -55,6 +55,9 @@ alpha = np.where(body, alpha, 0)
 rgb = np.where(core, lum, np.where(trust > 0, trust * np.minimum(lum, fg) + (1 - trust) * lum, lum))
 rgb = np.where(mask, rgb, fg)
 
+# A lone bright pixel on the edge of dark cloth is paper, not cloth.
+nick = (depth <= RING + 1) & (rgb > 0.45) & (nd.median_filter(rgb, 7) < 0.30) & (np.arange(h)[:, None] > 560)
+alpha = np.where(nd.binary_dilation(nick), 0, alpha)
 L = Image.fromarray((rgb * 255).round().astype(np.uint8))
 A = Image.fromarray((alpha * 255).round().astype(np.uint8))
 Image.merge("RGBA", (L, L, L, A)).save(out, quality=95, alpha_quality=100, method=6, exact=True)
