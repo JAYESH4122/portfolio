@@ -19,6 +19,12 @@ export function frameInsets(width: number, height: number) {
   return { side, top: phone ? 96 : Math.max(90, height * 0.15), bottom: phone ? 124 : Math.max(60, height * 0.08) };
 }
 
+/** Portrait screens: how far the tagline reaches up, in pixels, as set in HeroSection. */
+function taglineTop(width: number, height: number) {
+  if (width * 2 < height) return 95;
+  return width >= 640 ? 82 : width < 360 ? 73 : width < 400 ? 55 : 60;
+}
+
 export interface Stage {
   path: FlightPath;
   pencilRadius: number;
@@ -83,6 +89,7 @@ export function createStage(layout: Layout, person: { x: number; y: number; unit
   const hole = new Vector3(lastO.x, lastO.y + lastO.size * (stacked ? 0.27 : 0.5), 0);
   const holeRadius = lastO.size * 0.125;
 
+  const unit = viewHeight / size.height;
   const length = stacked ? 3.2 : 4.6;
   const pencilRadius = length / PENCIL_LENGTH;
   const pathY = photoY(stacked ? 552 : 655);
@@ -90,12 +97,16 @@ export function createStage(layout: Layout, person: { x: number; y: number; unit
   // Hanging at the left, its tail out of frame, clear of the letters and text.
   const restZ = stacked ? 3.3 : 4.6;
   const near = (CAMERA_DISTANCE - restZ) / CAMERA_DISTANCE;
+  // Lifted off the tagline where the screen is short, but never so far that the
+  // pencil would fly down across the face.
+  const tagline = taglineTop(size.width, size.height) + 26;
+  const lift = tagline * unit - viewHeight / 2 + cameraY - ((pathY - cameraY) / near + cameraY);
+  const restY = pathY + Math.min(Math.max(lift, 0), size.width >= 640 ? 0.66 : size.width < 360 ? 0.2 : 0.42) * near;
   const rest = stacked
-    ? new Vector3(-0.12 * near, pathY, restZ)
+    ? new Vector3(-0.12 * near, restY, restZ)
     : new Vector3(-viewWidth * 0.5 * near + 3.05, (lastO.y - 0.50 - cameraY) * near + cameraY, restZ);
 
   const inset = frameInsets(size.width, size.height);
-  const unit = viewHeight / size.height;
   const left = hole.x - viewWidth / 2 + inset.side * unit;
   const right = hole.x + viewWidth / 2 - inset.side * unit;
   const top = hole.y + viewHeight / 2 - inset.top * unit;
@@ -156,10 +167,14 @@ export function createStage(layout: Layout, person: { x: number; y: number; unit
     [0.9, 0],
   ]);
 
-  const personFrameY = photoY(stacked ? 560 : 445);
+  // Aim at this point of the photo, but keep the top of the hat in frame.
+  const aim = (px: number, z: number) => {
+    const halfView = ((viewHeight / 2) * (z - PERSON_Z)) / CAMERA_DISTANCE;
+    return stacked ? Math.max(photoY(px), photoY(PHOTO.top) - halfView) : photoY(px);
+  };
   const keys = {
-    push: { x: mix(rest.x, person.x, stacked ? 0.55 : 0.4), y: photoY(stacked ? 520 : 485), z: stacked ? 15 : 14.6 },
-    follow: { y: personFrameY, z: stacked ? 14 : 12.8 },
+    push: { x: mix(rest.x, person.x, stacked ? 0.55 : 0.4), y: aim(stacked ? 520 : 485, 15), z: stacked ? 15 : 14.6 },
+    follow: { y: aim(stacked ? 560 : 445, 14), z: stacked ? 14 : 12.8 },
     impact: { x: hole.x + (stacked ? 0.12 : -1.5), y: hole.y - 0.12, z: stacked ? 10.5 : 9.2 },
   };
   const follow = new Vector3();

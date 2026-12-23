@@ -170,7 +170,7 @@ export default function HeroSection() {
     >
       <div ref={overlayRef} className="sticky top-0 h-lvh overflow-hidden">
         {/* A still of this same scene: shown while loading and if WebGL is unavailable. */}
-        <picture className={scene ? "invisible" : undefined}>
+        <picture className={scene ? "invisible" : "opacity-[calc(1-var(--work,0))]"}>
           <source media="(max-aspect-ratio: 1/1)" srcSet="/hero/still-portrait.webp" />
           <img
             src="/hero/still-landscape.webp"
@@ -224,7 +224,7 @@ export default function HeroSection() {
           </header>
 
           <div className="flex items-end justify-between gap-6">
-            <p className="opacity-[var(--tagline,1)] max-w-[15em] text-xl [@media(max-height:600px)]:text-base! [@media(max-height:480px)]:max-w-[17em]! [@media(max-height:480px)]:text-sm! leading-tight text-balance sm:text-2xl lg:text-[clamp(1.6rem,1.72vw,2.2rem)]">
+            <p className="opacity-[var(--tagline,1)] max-w-[15em] text-xl [@media(max-height:600px)]:text-base! [@media(max-height:480px)]:max-w-[17em]! [@media(max-height:480px)]:text-sm! [@media(min-aspect-ratio:1/2)_and_(max-aspect-ratio:1/1)]:max-w-[19em]! [@media(min-aspect-ratio:1/2)_and_(max-aspect-ratio:1/1)]:text-base! [@media(min-aspect-ratio:1/2)_and_(max-aspect-ratio:1/1)_and_(max-width:399px)]:text-sm! sm:[@media(min-aspect-ratio:1/2)_and_(max-aspect-ratio:1/1)]:text-xl! leading-tight text-balance sm:text-2xl lg:text-[clamp(1.6rem,1.72vw,2.2rem)]">
               {DETAILS.tagline}
             </p>
             <div className="flex flex-col items-end text-[15px] sm:text-base lg:text-[clamp(17px,1.17vw,24px)]">

@@ -82,7 +82,7 @@ function stacked(aspect: number, heightPx: number): Layout {
 
   let first = (viewWidth * 0.9) / widthOf("PORT");
   let second = (viewWidth * 0.9) / widthOf("FOLIO");
-  const fit = Math.min(1, (viewHeight * 0.48) / (first + second));
+  const fit = Math.min(1, (viewHeight * (aspect < 0.5 ? 0.48 : 0.44)) / (first + second));
   first *= fit;
   second *= fit;
 
