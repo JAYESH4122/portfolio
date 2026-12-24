@@ -3,12 +3,13 @@
 /*
   theme.png is 819 units wide. On desktop, 1 unit = --u, so sizes below can be
   read straight off the design. --h is the same unit, also limited by height,
-  so header + hero + black border always fit one screen.
 */
 :root {
-  --paper: #ece7dd;
-  --ink: #111111;
-  --red: #c4221e;
+  --paper: #f1ece2;
+  --ink: #161412;
+  --red: #e5322d;
+  --wall: #1b1a19;
+  --dark-text: #ede8de;
   --hairline: rgb(17 17 17 / 0.22);
 
   --anton: var(--font-anton), Impact, sans-serif;
@@ -22,7 +23,6 @@
   --label: 12px;
   --text: 16px;
 
-  /* Anton is stretched slightly in the hero to reach the design's tall caps. */
   --title-stretch: 1.6;
 }
 
@@ -59,7 +59,7 @@ body {
 
 :focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
 
-h1, h2, h3, .logo, .tagline, .stamp-title, .menu-links {
+h1, h2, h3, .logo, .menu-links {
   font-family: var(--anton);
   font-weight: 400;
   text-transform: uppercase;
@@ -142,157 +142,16 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .menu-foot { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px var(--gutter); border-top: 1px solid var(--ink); }
 .menu-foot a { padding-block: 10px; }
 
-/* ---------- Stamps ---------- */
-
-.stamp {
-  position: relative;
-  isolation: isolate;
-  display: inline-block;
-  padding: 0.62em 0.75em 0.6em;
-  color: var(--paper);
-  font-size: 18px;
-  text-align: center;
-  rotate: -7deg;
-}
-.stamp::before, .stamp::after { content: ""; position: absolute; z-index: -1; }
-.stamp::before {
-  inset: 0;
-  border-radius: 0.28em;
-  background: var(--red);
-  mask: url("/images/stamp-wear.png") center / 100% 100%;
-}
-.stamp::after { inset: 0.22em; border: 1px solid rgb(236 231 221 / 0.75); border-radius: 0.16em; }
-.stamp-title { display: block; line-height: 1.2; }
-.stamp-title > span { display: block; }
-.stamp-note {
-  display: block;
-  margin-top: 0.42em;
-  padding-top: 0.4em;
-  border-top: 1px solid rgb(236 231 221 / 0.75);
-  font-size: 0.62em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.round-stamp { width: 112px; height: 112px; }
-.round-stamp text { font: 500 15px var(--sans); text-transform: uppercase; fill: currentColor; }
-
-/* ---------- Hero: phone = name on top, photo below ---------- */
-
-/* The hero stays on screen while its track scrolls past: story length x screens. */
-.hero-track {
-  --screens: 3.4;
-  --pin: 0.8;
-  --aim: 0.35;
-  position: relative;
-  z-index: 1;
-  height: calc(100svh - var(--header) + var(--screens) * var(--pin) * 100svh);
-}
-.hero-track[data-story="off"] { height: auto; }
-
-/* Wide screens: About and Work stand still for a while. The extra scrolling belongs to the bullet. */
-@media (min-width: 900px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .hold > :first-child { position: sticky; top: var(--header); }
-  .hold::after { content: ""; display: block; height: 90svh; }
-  .hero-track[data-story="off"] ~ .hold::after { display: none; }
-}
-.hold { position: relative; }
-.anchor { position: absolute; left: 0; }
-@media (max-height: 500px) { .hero-track { height: auto; } }
-@media (prefers-reduced-motion: reduce) { .hero-track { height: auto; } }
-#aim { position: absolute; top: calc(var(--screens) * var(--aim) * 100svh); }
-
-.hero {
-  --t: min(calc((100vw - 2 * var(--gutter)) / 424), calc(100svh / 760));
-  position: sticky;
-  top: var(--header);
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100svh - var(--header));
-  overflow: clip;
-}
-.hero-copy { padding: 18px var(--gutter) 0; }
-.hero-title { position: relative; width: calc(424 * var(--t)); margin-top: 8px; }
-.hero h1 {
-  height: calc(294 * var(--t));
-  font-size: calc(99.5 * var(--t));
-  line-height: calc(151 * var(--t) / var(--title-stretch));
-  white-space: nowrap;
-  transform: scaleY(var(--title-stretch));
-  transform-origin: 0 0;
-}
-.name-dot { color: var(--red); }
-.hero-stamp { position: absolute; z-index: 2; top: calc(112 * var(--t)); right: calc(-8 * var(--t)); font-size: calc(16 * var(--t)); }
-.tagline { margin-top: 12px; color: var(--red); font-size: 25px; line-height: 1.3; }
-.tagline [aria-hidden] { font-size: 1.35em; line-height: 0; vertical-align: -0.06em; }
-.role { font-family: var(--mono); font-size: 14px; text-transform: uppercase; }
-
-/* The canvas shows an exact copy from the first scroll on. Transparent, not hidden, so screen readers keep the text. */
-.hero[data-act="3d"] .hero-copy { opacity: 0; }
-
-/* The box hugs the photo, so the shadow and the 3D relief can line up with it. */
-.portrait {
-  position: relative;
-  flex: 1 1 260px;
-  margin: 22px var(--gutter) 0;
-}
-.portrait img, .portrait-shadow { position: absolute; bottom: 0; left: 1%; aspect-ratio: 701 / 1050; height: min(100%, (100vw - 2 * var(--gutter)) * 1.4); }
-.portrait img { width: auto; max-width: none; filter: grayscale(1); }
-.portrait-shadow::before {
-  content: "";
-  position: absolute;
-  inset: -16.8% -25% -22.8% -15%;
-  background: url("/images/portrait-shadow.png") 0 0 / 100% 100%;
-  opacity: 0.2;
-  transform: translateX(-10%);
-}
-/* Fixed, so the bullet can leave the hero and lead on to the next section. */
-.hero-canvas { position: fixed; z-index: 4; top: var(--header); left: 0; width: 100%; height: calc(100lvh - var(--header)); pointer-events: none; }
-@media (max-height: 500px), (prefers-reduced-motion: reduce) {
-  .hero-canvas { position: absolute; top: 0; height: 100%; }
-}
-.hero[data-scene="ready"] :is(.portrait img, .portrait-shadow) { opacity: 0; }
-
-.scroll-cue { position: absolute; z-index: 5; right: var(--gutter); bottom: 34px; display: grid; justify-items: end; gap: 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
-.scroll-cue > span { display: inline-flex; align-items: center; }
-.crosshair { width: 30px; height: 30px; }
-.hero-border { position: relative; z-index: 2; flex: none; height: 20px; background: var(--ink); }
-
-/* ---------- About and skills ---------- */
-
-/*
-  The story sets the numbers below, from 0 to 1. Without it they fall back to
-  the finished page, so nothing depends on scripts or WebGL to be visible.
-*/
-.about, .work { position: relative; padding: 44px var(--gutter) 52px; }
-.about::after, .work::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--ink); transform: scaleX(var(--draw, 1)); transform-origin: var(--from, 100%) 0; }
-.about h2 { margin-top: 10px; font-size: min(56px, 14vw); line-height: 1.12; }
-.contact h2 { margin-top: 10px; font-size: min(76px, 17.6vw); line-height: 1.08; }
-.about .body { max-width: 34em; }
-.about h2 + .body { margin-top: 18px; }
-.round-stamp { display: block; margin-top: 30px; rotate: calc(var(--turn, 0) * 1turn); }
-
-.expertise { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 40px; }
-.skills { position: relative; padding-left: 15px; }
-.skills::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: var(--ink); transform: scaleY(var(--draw, 1)); transform-origin: 0 var(--from, 0%); }
-.skills :is(h3, li) { opacity: var(--in, 1); translate: calc((1 - var(--in, 1)) * -16px) 0; }
-.skills h3 { font-size: 21px; line-height: 1.3; }
-.skills ul { margin-top: 6px; }
-.skills li { padding-block: 7px; border-bottom: 1px solid var(--hairline); }
-
 /* ---------- Work ---------- */
 
+.work { padding: 44px var(--gutter) 52px; }
 .work-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 24px; margin-top: 6px; }
 .work h1, .work h2 { font-size: min(56px, 13.4vw); line-height: 1.16; }
 .work .text-link { font-size: 0.92em; text-transform: uppercase; }
 .cards { display: grid; gap: 16px; margin-top: 14px; }
 .card {
   position: relative;
-  opacity: var(--in, 1);
-  transform: perspective(900px) translateY(calc((1 - var(--in, 1)) * 70px)) rotateX(calc(var(--lean-x, 0) * 1deg)) rotateY(calc(var(--lean-y, 0) * 1deg)) rotate(calc(var(--knock, 0) * 1deg));
 }
-@media (prefers-reduced-motion: reduce) { .card { transform: none; } }
-.card-hole { position: absolute; top: 22px; right: 22px; width: 26px; height: 26px; margin: -13px; opacity: var(--hole, 0); }
 .card { --under: var(--paper); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 20px 18px 18px; border: 1px solid var(--ink); transition: background-color 0.2s ease-out, color 0.2s ease-out; }
 .card-text { position: relative; }
 .card-text p + p { margin-top: 2px; }
@@ -302,19 +161,11 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 /* The title's link covers the whole card. */
 .card h3 a { outline: none; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .card h3 a::after { content: ""; position: absolute; inset: 0; }
-.card:not(.card-next):has(h3 a:focus-visible) { --under: var(--ink); background: var(--ink); color: var(--paper); }
-@media (hover: hover) { .card:not(.card-next):hover { --under: var(--ink); background: var(--ink); color: var(--paper); } }
 .card:has(h3 a:focus-visible) { outline: 2px solid var(--red); outline-offset: 4px; }
 .card-tech { font-size: 14px; }
-.card-next { min-height: 230px; padding: 0; background: var(--ink); }
-.card-next a { display: grid; flex: 1; place-items: center; }
-.card-next .stamp { font-size: 30px; transition: scale 0.2s ease-out; opacity: var(--press, 1); transform: scale(calc(1.7 - 0.7 * var(--press, 1))); }
-.card-next a:hover .stamp { scale: 1.05; }
-.card-next a:focus-visible { outline-color: var(--paper); outline-offset: -8px; }
 
 @media (min-width: 600px) {
   .cards { grid-template-columns: repeat(2, 1fr); }
-  .card-next { grid-column: 1 / -1; }
 }
 
 /* ---------- Project page ---------- */
@@ -342,15 +193,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .next-title .arrow { flex: none; width: 0.8em; height: auto; margin: 0; transition: translate 0.2s ease-out; }
 .next-project:hover .next-title .arrow { translate: 8px 0; }
 
-/* ---------- Contact ---------- */
-
-.contact { border-bottom: 1px solid var(--ink); overflow: clip; }
-.contact-copy { padding: 44px var(--gutter) 0; }
-.full-stop { position: relative; color: var(--red); opacity: var(--in, 1); }
-/* The bullet lands here: one ring runs out over the paper, like the snap it began with. */
-.full-stop::after { content: ""; position: absolute; left: 50%; bottom: 0.26em; width: 0.2em; height: 0.2em; margin: 0 0 -0.1em -0.1em; border: 1px solid var(--ink); border-radius: 50%; opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: no-preference) { .full-stop[data-landed]::after { animation: landing 0.9s cubic-bezier(0.16, 1, 0.3, 1); } }
-@keyframes landing { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(16); } }
+/* ---------- Contact form ---------- */
 
 .form { display: grid; gap: 14px 20px; padding: 28px var(--gutter) 36px; }
 .field { display: flex; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--ink); }
@@ -371,13 +214,6 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .send:hover .arrow { translate: 6px 0; }
 .trap { position: absolute; left: -200vw; }
 
-.contact-card { display: flex; flex-direction: column; gap: 18px; padding: 36px var(--gutter) 40px; background: var(--red); color: var(--paper); font-style: normal; transition: translate 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
-.contact-card[data-away]:not(:focus-within) { translate: 101% 0; }
-.contact-card a { display: block; padding-block: 4px; text-underline-offset: 5px; }
-.contact-card a:hover { text-decoration: underline; }
-.contact-card :focus-visible { outline-color: var(--paper); }
-.contact-email { font-size: 1.35em; font-weight: 500; overflow-wrap: anywhere; }
-
 .footer { display: grid; gap: 22px; padding: 34px var(--gutter) 26px; background: var(--ink); color: var(--paper); }
 .footer :focus-visible { outline-color: var(--paper); }
 .footer-name { font: 400 34px/1.1 var(--anton); text-transform: uppercase; }
@@ -396,31 +232,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .nav { position: absolute; left: 48%; display: flex; gap: calc(20 * var(--u)); }
   .nav a, .menu-button { font-size: clamp(12px, 9.2 * var(--h), 18px); }
 
-  .hero-track { --screens: 4.4; }
-  .hero { --t: var(--h); display: block; height: calc(100svh - var(--header)); min-height: 0; }
-  .hero-copy { padding-top: calc(26 * var(--h)); }
-  .hero .label { font-size: clamp(11px, 9.4 * var(--h), 18px); }
-  .hero-title { margin-top: calc(9 * var(--h)); }
-  .hero-stamp { top: calc(116 * var(--h)); right: calc(-43 * var(--h)); }
-  .tagline { margin-top: calc(16 * var(--h)); font-size: calc(23.5 * var(--h)); }
-  .role { margin-top: calc(1 * var(--h)); font-size: clamp(12px, 13.6 * var(--h), 28px); }
-  .portrait { position: absolute; right: 8.8%; bottom: calc(30 * var(--h)); width: calc(262 * var(--h)); height: calc(395 * var(--h)); margin: 0; }
-  .portrait img, .portrait-shadow { left: 0; height: 100%; }
-  .scroll-cue { bottom: calc(56 * var(--h)); font-size: clamp(11px, 9.2 * var(--h), 18px); }
-  .crosshair { width: calc(25 * var(--h)); height: calc(25 * var(--h)); }
-  .hero-border { position: absolute; inset: auto 0 0; height: calc(30 * var(--h)); }
-
   /* One screen: the manifesto on the left, what it is made with on the right. */
-  .about { display: grid; grid-template-columns: calc(410 * var(--u)) 1fr; padding-block: calc(34 * var(--u)) calc(44 * var(--u)); }
-  .about h2 { margin-top: calc(5 * var(--u)); font-size: calc(54 * var(--u)); line-height: calc(60 * var(--u)); }
-  .about .body { max-width: calc(236 * var(--u)); }
-  .about h2 + .body { margin-top: calc(15 * var(--u)); }
-  .round-stamp { position: absolute; bottom: calc(40 * var(--u)); left: calc(284 * var(--u)); width: calc(76 * var(--u)); height: calc(76 * var(--u)); margin: 0; }
-  .expertise { gap: calc(18 * var(--u)); margin-top: calc(19 * var(--u)); }
-  .skills { padding-left: calc(15 * var(--u)); }
-  .skills h3 { font-size: calc(19 * var(--u)); line-height: calc(26 * var(--u)); }
-  .skills ul { margin-top: calc(4 * var(--u)); }
-  .skills li { padding-block: 0; font-size: calc(12.4 * var(--u)); line-height: calc(25.4 * var(--u)); }
 
   .work { padding-block: calc(26 * var(--u)) calc(44 * var(--u)); }
   .work-page { min-height: calc(100svh - 2 * var(--header)); }
@@ -428,16 +240,12 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .work h1, .work h2 { font-size: calc(54 * var(--u)); line-height: calc(62 * var(--u)); }
   .work .text-link { font-size: clamp(12px, 9.4 * var(--u), 18px); }
   .cards { grid-template-columns: repeat(12, 1fr); gap: calc(15 * var(--u)); margin-top: calc(14 * var(--u)); }
-  .card-hole { top: calc(11 * var(--u)); right: calc(11 * var(--u)); }
   .card { grid-column: span 5; min-height: calc(262 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); }
   .card:is(:nth-child(4n + 1), :nth-child(4n)) { grid-column: span 7; flex-direction: row; align-items: flex-end; }
   .card > .art { height: calc(146 * var(--u)); max-width: none; }
-  /* Wide cards: words on the left, the drawing on the right, clear of the bullet's hole. */
   .card:is(:nth-child(4n + 1), :nth-child(4n)) > .art { order: 1; flex: none; align-self: flex-end; width: calc(238 * var(--u)); height: auto; margin: 0 calc(12 * var(--u)) calc(4 * var(--u)) 0; }
   .card h3 { font-size: calc(30 * var(--u)); line-height: 1.16; }
   .card-tech { font-size: clamp(12px, 9.4 * var(--u), 18px); }
-  .cards > .card-next.card-next.card-next { grid-column: 1 / -1; flex-direction: column; align-items: stretch; min-height: calc(140 * var(--u)); padding: 0; }
-  .card-next .stamp { font-size: calc(23 * var(--u)); }
 
   .project { grid-template-columns: calc(230 * var(--u)) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: calc(28 * var(--u)); padding-top: calc(16 * var(--u)); }
   .project h1 { margin-top: calc(9 * var(--u)); font-size: calc(43 * var(--u)); line-height: 1.16; }
@@ -450,34 +258,100 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .next-project { grid-column: 1 / -1; padding-block: calc(13 * var(--u)) calc(17 * var(--u)); }
   .next-title { font-size: calc(44 * var(--u)); }
 
-  .contact { display: grid; grid-template-columns: calc(326 * var(--u)) 1fr calc(214 * var(--u)); }
-  .contact-copy { padding: calc(30 * var(--u)) 0 calc(44 * var(--u)) var(--gutter); }
-  .contact h2 { margin-top: calc(5 * var(--u)); font-size: calc(56 * var(--u)); line-height: calc(62 * var(--u)); }
   .form { grid-template-columns: 1fr 1fr; align-content: start; gap: calc(9 * var(--u)) calc(13 * var(--u)); padding: calc(30 * var(--u)) calc(24 * var(--u)) calc(30 * var(--u)) calc(6 * var(--u)); }
   .field-wide, .form-end { grid-column: 1 / -1; }
   .field input { min-height: calc(27 * var(--u)); }
   .field-message { padding-top: calc(6 * var(--u)); }
   .send { min-height: calc(28 * var(--u)); margin-top: calc(5 * var(--u)); padding-inline: calc(14 * var(--u)); }
-  .contact-card { justify-content: space-between; gap: calc(10 * var(--u)); padding: calc(32 * var(--u)) calc(22 * var(--u)) calc(30 * var(--u)); }
-  .contact-card a { padding-block: 2px; }
-  .contact-email { font-size: calc(14 * var(--u)); }
   .footer { grid-template-columns: 1fr auto auto; align-items: center; gap: calc(6 * var(--u)) calc(32 * var(--u)); padding-block: calc(22 * var(--u)) calc(18 * var(--u)); }
   .footer-name { font-size: calc(26 * var(--u)); }
   .footer-note { grid-column: 1 / -1; font-size: clamp(12px, 8.4 * var(--u), 16px); }
 }
 
-/* ---------- /models review page ---------- */
+/* ---------- Shadow Play: the opening ---------- */
 
-.models { position: relative; margin-top: 20px; }
-.models-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.model-grid { display: grid; gap: 16px; margin-bottom: 40px; }
-.model-box { height: 420px; border: 1px solid var(--ink); cursor: grab; touch-action: pan-y; }
-.model-grid h2 { margin-top: 8px; font-size: 27px; }
-.light-check { position: relative; height: 560px; margin-top: 10px; border: 1px solid var(--ink); overflow: clip; }
-.light-check .portrait { position: absolute; left: 7%; bottom: 0; width: 60%; height: 88%; margin: 0; }
-.models[data-scene="ready"] .portrait img { opacity: 0; }
+/* On the first page the menu lies on the wall itself. */
+body:has(.opening) > .header { position: absolute; inset: 0 0 auto; border: 0; background: none; }
+body:has(.opening) > .header .logo { visibility: hidden; }
+
+.name { font: 400 1em/0.9 var(--anton); text-transform: uppercase; white-space: nowrap; }
+/* Anton's full stop is square. The dot is round, because it is going to be a lamp. */
+.dot { display: inline-block; width: 0.205em; height: 0.205em; margin: 0 0.055em 0 0.045em; border-radius: 50%; background: var(--red); }
+
+.opening { position: relative; display: flex; flex-direction: column; height: 100svh; min-height: 480px; padding: calc(var(--header) + 5svh) var(--gutter) 0; overflow: clip; }
+.opening .name { font-size: min(22.4vw, 17svh); }
+.opening .role { margin-top: 12px; font-size: 18px; }
+.portrait { position: relative; flex: 1; min-height: 0; margin-top: 3svh; }
+.portrait img, .portrait-shadow { position: absolute; bottom: 0; left: 50%; height: 100%; width: auto; max-width: none; aspect-ratio: 701 / 1050; translate: -50% 0; }
+.portrait img { filter: grayscale(1); }
+.portrait-shadow::before { content: ""; position: absolute; inset: -16.8% -25% -22.8% -15%; background: url("/images/portrait-shadow.png") 0 0 / 100% 100%; opacity: 0.17; transform: translateX(-10%); }
+/* Phone: next to the role, clear of the photo. */
+.scroll-cue { position: absolute; z-index: 2; top: calc(var(--header) + 5svh + min(22.4vw, 17svh) - 6px); right: var(--gutter); display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
 
 @media (min-width: 900px) {
-  .model-grid { grid-template-columns: repeat(3, 1fr); }
-  .light-check { height: 720px; }
+  .opening { display: block; padding: 0; }
+  .opening-copy { position: absolute; left: calc(46 * var(--u)); top: 50%; translate: 0 -50%; }
+  .opening .name { font-size: min(11.6vw, 24svh); }
+  .opening .role { margin-top: calc(9 * var(--u)); font-size: clamp(18px, 1.55vw, 30px); }
+  .portrait { position: absolute; right: 7.5%; bottom: 0; width: min(33vw, 56svh); height: 84svh; margin: 0; }
+  .scroll-cue { top: auto; right: auto; left: calc(46 * var(--u)); bottom: calc(18 * var(--u)); }
+}
+
+/* ---------- Shadow Play: the room ---------- */
+
+/* One canvas behind the text of every stop. */
+.room-canvas { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100lvh; pointer-events: none; }
+/* Not positioned: the canvas has to lie over its colour and under its text. */
+.stop { position: static; height: 230svh; background: var(--wall); color: var(--dark-text); }
+.stop-frame { position: sticky; z-index: 1; top: 0; height: 100svh; min-height: 480px; overflow: clip; touch-action: pan-y; }
+.stop :focus-visible { outline-color: var(--dark-text); }
+.stop-copy { position: absolute; bottom: 7svh; left: var(--gutter); right: var(--gutter); }
+.stop-copy h2 { font-size: min(64px, 15vw); line-height: 1.1; }
+.stop-copy .line { margin-top: 8px; font-size: 1.12em; }
+.stop-copy .tech { margin-top: 6px; opacity: 0.72; font-size: 0.94em; }
+.stop-copy .text-link { margin-top: 12px; border-bottom: 1px solid currentColor; }
+/* Text waits for the shadow, but only where there is a shadow to wait for. */
+.stop[data-room="ready"] .stop-copy { opacity: 0; translate: 0 14px; transition: opacity 0.5s, translate 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+.stop[data-room="ready"][data-lit] .stop-copy, .stop .stop-copy:focus-within { opacity: 1; translate: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .stop { height: 100svh; } .stop[data-room="ready"] .stop-copy { translate: none; } }
+
+@media (min-width: 900px) {
+  .stop-copy { bottom: 11svh; left: calc(46 * var(--u)); right: auto; max-width: 30vw; }
+  .stop-copy h2 { font-size: min(5.2vw, 11svh); }
+}
+
+/* ---------- Shadow Play: the day page again ---------- */
+
+.contact { position: relative; z-index: 1; padding: 64px var(--gutter) 44px; background: var(--paper); }
+.contact h2 { font-size: min(52px, 12.6vw); line-height: 1.12; text-wrap: balance; }
+.contact .form { margin-top: 26px; padding: 0; }
+.contact-ways { display: flex; flex-wrap: wrap; gap: 4px 32px; margin-top: 34px; font-style: normal; }
+.contact-ways a { padding-block: 10px; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .contact { display: grid; grid-template-columns: 5fr 6fr; grid-template-rows: 1fr auto; column-gap: 7vw; align-content: center; min-height: 100svh; padding: 12svh calc(46 * var(--u)); }
+  .contact h2 { font-size: min(5.2vw, 11svh); line-height: 1.1; }
+  .contact .form { grid-row: 1 / 3; grid-column: 2; margin: 0; }
+  .contact-ways { align-self: end; flex-direction: column; margin: 0; }
+}
+.footer { position: relative; z-index: 1; }
+
+/* ---------- /shadow-test ---------- */
+
+.lab { position: relative; min-height: 100svh; padding: 28px var(--gutter) 48px; background: #0f0e0e; color: var(--dark-text); }
+.lab h1 { font-size: 34px; line-height: 1.2; }
+.lab p { max-width: 62ch; }
+.lab-control { position: sticky; z-index: 3; top: 0; display: grid; gap: 6px; max-width: 640px; margin-block: 14px 20px; padding-block: 10px; background: #0f0e0e; }
+.lab-control input { width: 100%; height: 44px; accent-color: var(--dark-text); }
+.lab-kinds { display: flex; gap: 20px; }
+.lab-kinds a { padding-block: 10px; text-underline-offset: 5px; }
+.lab-kinds a[aria-current] { text-decoration: underline; }
+.lab-views { display: grid; gap: 18px; }
+.lab-views figure:first-child .lab-view { aspect-ratio: 16 / 9; }
+.lab-view { position: relative; aspect-ratio: 1; touch-action: pan-y; }
+.lab-views figcaption { position: relative; z-index: 1; padding-top: 8px; }
+@media (max-width: 599px) { .lab-views figure:first-child .lab-view { aspect-ratio: 390 / 720; } }
+@media (min-width: 900px) {
+  .lab-views { grid-template-columns: 1fr 1fr; }
+  .lab-views figure:first-child { grid-column: 1 / -1; }
 }

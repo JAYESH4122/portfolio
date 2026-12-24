@@ -1,24 +1,13 @@
 import snap from "../../public/images/snap/hands.json";
-import aim from "../../public/images/turn-silhouette/aim/hands.json";
-import point from "../../public/images/turn-silhouette/point/hands.json";
 
 /**
  * The frame set. Every picture covers the same area, given in pixels of
  * portrait-cutout.png, so frame 1 lies exactly on the photo. Right of it, at half
- * size, is a mask: white where the figure is in front of the pistol.
+ * size, is a mask of the figure.
  */
 export const AREA = { left: -300, right: 760, top: -50, bottom: 1200 };
 export const PHOTO = { width: 701, height: 1050 };
-/** Photo pixels per millimetre: how big the pistol is next to the figure. */
-export const PX_PER_MM = 1.06;
-
-/** Grey stand-ins until the photos of the turn exist. `hands` = palm (or fingertip) x, y and the barrel's angle in degrees, per frame. */
-export const TURN_FRAMES = {
-  shot: { folder: "/images/turn-silhouette/aim", hands: aim },
-  clean: { folder: "/images/turn-silhouette/point", hands: point },
-};
-
-/** The photos of the snap. `hands` = where the fingers meet, the start of the ripple; nothing is ever placed there. */
+/** The photos of the snap. `hands` = where the fingers meet. */
 export const SNAP_FRAMES = { folder: "/images/snap", hands: snap };
 
 /** Loads the frames in the background: a coarse set first, then the ones in between. */

@@ -1,4 +1,10 @@
-import { NeutralToneMapping, VSMShadowMap, WebGLRenderer } from "three";
+import { CustomToneMapping, PCFShadowMap, ShaderChunk, WebGLRenderer } from "three";
+
+// Untouched up to 0.7, then a soft shoulder. three's own curves lift or crush the blacks, and here the blacks are the picture.
+ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace(
+  "vec3 CustomToneMapping( vec3 color ) { return color; }",
+  "vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure; vec3 over = max( color - 0.7, 0.0 ); return min( color, 0.7 ) + 0.3 * over / ( over + 0.3 ); }",
+);
 
 export type Rect = { width: number; height: number };
 
@@ -27,9 +33,9 @@ export class Stage {
   /** Draws while `watch` is on screen. Throws when WebGL is not available, so callers can keep the plain HTML version. */
   constructor(private canvas: HTMLCanvasElement, watch: Element, private onFirstFrame: () => void, private onLost: () => void) {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMapping = CustomToneMapping;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = VSMShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.autoClear = false;
     canvas.addEventListener("webglcontextlost", this.lost);

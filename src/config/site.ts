@@ -1,21 +1,3 @@
-export type StoryMode = "shot" | "clean";
-
-/**
- * "shot"  – the story as designed: aim, shot, bullet.
- * "clean" – no weapon anywhere: a flying red dot replaces it.
- */
-export const STORY_MODE: StoryMode = "shot";
-
-export type HeroIntro = "current" | "turn" | "snap";
-
-/**
- * How the hero opens, from the first scroll to the shot. After the shot both are the same.
- * "current" – the approved version (hero-v1-approved): the photo leaves, the pistol comes in.
- * "turn"    – a grey stand-in turns, aims and fires. Lives in src/intro.
- * "snap"    – Jayesh turns and snaps his fingers; the pistol only appears once he has left. Lives in src/intro.
- */
-export const HERO_INTRO: HeroIntro = "snap";
-
 export const site = {
   name: "Jayesh PJ",
   role: "Full-stack developer",
