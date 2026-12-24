@@ -29,21 +29,22 @@ export function loadFrames({ folder, hands: all }: { folder: string; hands: numb
   const images: (ImageBitmap | undefined)[] = new Array(hands.length);
   const stop = new AbortController();
 
-  const load = async (i: number) => {
-    const response = await fetch(`${folder}/${phone ? "phone" : "desktop"}/${String(i + 1).padStart(2, "0")}.webp`, { signal: stop.signal, priority: "low" });
+  const load = async (i: number, priority: RequestPriority) => {
+    const response = await fetch(`${folder}/${phone ? "phone" : "desktop"}/${String(i + 1).padStart(2, "0")}.webp`, { signal: stop.signal, priority });
     if (!response.ok) throw new Error(`Turn frame ${i + 1} is missing.`);
     images[i] = await createImageBitmap(await response.blob(), { imageOrientation: "flipY", premultiplyAlpha: "premultiply" });
     if (stop.signal.aborted) images[i]?.close();
   };
   const order = hands.map((_, i) => i);
   const coarse = order.filter((i) => i % 4 === 0 || i === last);
-  const state = { ready: false };
-  Promise.all(coarse.map(load))
+  const state = { ready: false, failed: false };
+  Promise.all(coarse.map((i) => load(i, "auto")))
     .then(() => {
       state.ready = true;
-      return Promise.allSettled(order.filter((i) => !coarse.includes(i)).map(load));
+      return Promise.allSettled(order.filter((i) => !coarse.includes(i)).map((i) => load(i, "low")));
     })
     .catch((error) => {
+      state.failed = true;
       if (!stop.signal.aborted) console.info("The turn could not be loaded, keeping the approved opening.", error);
     });
 
@@ -53,6 +54,10 @@ export function loadFrames({ folder, hands: all }: { folder: string; hands: numb
     /** Enough frames are here to play the whole turn. */
     get ready() {
       return state.ready;
+    },
+    /** They will not come. */
+    get failed() {
+      return state.failed;
     },
     /** The nearest loaded frame at or before / at or after `i`. */
     below: (i: number) => { while (i > 0 && !images[i]) i--; return i; },

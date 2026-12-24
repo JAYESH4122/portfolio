@@ -3,7 +3,7 @@ import { createHeroView, type Intro, type IntroKit, type IntroSet } from "@/thre
 import { LINE } from "@/three/flight-path";
 import { ramp } from "@/three/motion";
 import { createAssembly } from "./assembly";
-import { loadFrames, PHOTO, SNAP_FRAMES } from "./frames";
+import { loadFrames, PHOTO, SNAP_FRAMES, type Frames } from "./frames";
 import { createRedDot } from "./red-dot";
 import { createRipple } from "./ripple";
 import { createSnapCamera } from "./snap-camera";
@@ -26,9 +26,7 @@ const BREECH = 109;
 const DOT = 9.6;
 
 /** I turn to my name and snap my fingers. Once I am gone the name builds the pistol, and its full stop is the bullet. */
-function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, flyer }: IntroKit): Intro {
-  const phoneFrames = window.innerWidth < 900;
-  const frames = loadFrames(SNAP_FRAMES, phoneFrames);
+function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, flyer }: IntroKit, frames: Frames, phoneFrames: boolean): Intro {
   const person = createSnapFigure(frames, paper.material);
   const ripple = createRipple();
   const assembly = gun && createAssembly(gun, phoneFrames);
@@ -44,7 +42,8 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
   /** When the ripple reaches each letter, and how far it goes. */
   let hits: number[] = [];
   let range = 1;
-  let active = false;
+  /** False only when the frames have failed: then the approved opening plays. */
+  let active = true;
   const from = new Vector3();
   const target = new Vector3();
 
@@ -102,7 +101,8 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
       });
     },
     choose(t) {
-      if (t < CHOOSE) active = frames.ready;
+      // Where nothing of an opening can be seen, the change is no jump.
+      if (t < CHOOSE || t >= SNAP.handoff[1]) active = !frames.failed;
       const name = active ? "snap" : "current";
       if (hero.dataset.intro !== name) hero.dataset.intro = name;
     },
@@ -132,7 +132,13 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
       cast.material.opacity = 0.2 * (1 - ramp(t, SNAP.start, 0.1));
       cast.visible = t < 0.1;
       if (here) {
-        person.show(phoneFrames ? Math.max(1, Math.floor(frameAt(t) / 2)) : frameAt(t));
+        // On a slow connection the photo of the page stands in until the first frame is here.
+        const loaded = person.show(phoneFrames ? Math.max(1, Math.floor(frameAt(t) / 2)) : frameAt(t));
+        person.mesh.visible = loaded;
+        if (!loaded) {
+          person.shadow = 0;
+          figure.mesh.visible = true;
+        }
         const go = ramp(t, SNAP.start, 0.09);
         const mix = (key: "x" | "y" | "size") => MathUtils.lerp(rest[key], turned[key], go);
         person.place(mix("x"), mix("y"), mix("size"), 115 * set.unit);
@@ -219,5 +225,14 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
 }
 
 /** The opening for HERO_INTRO = "snap". Everything it needs lives in this folder. */
-export const createSnapView: typeof createHeroView = (hero, canvas, renderer, story, mode) =>
-  createHeroView(hero, canvas, renderer, story, mode, createSnapIntro);
+export const createSnapView: typeof createHeroView = async (hero, canvas, renderer, story, mode) => {
+  // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
+  const phoneFrames = window.innerWidth < 900;
+  const frames = loadFrames(SNAP_FRAMES, phoneFrames);
+  try {
+    return await createHeroView(hero, canvas, renderer, story, mode, (kit) => createSnapIntro(kit, frames, phoneFrames));
+  } catch (error) {
+    frames.dispose();
+    throw error;
+  }
+};

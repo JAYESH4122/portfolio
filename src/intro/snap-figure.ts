@@ -63,13 +63,15 @@ export function createSnapFigure(frames: Frames, wall: ShadowMaterial) {
 
   return {
     mesh,
-    /** `frame` counts from 1. Until a frame has loaded, the one before it stays. */
+    /** `frame` counts from 1. Until a frame has loaded, the one before it stays. False: there is none yet. */
     show(frame: number) {
       const i = frames.below(Math.min(frame - 1, frames.last));
-      if (i === shown || !frames.images[i]) return;
+      if (!frames.images[i]) return shown >= 0;
+      if (i === shown) return true;
       shown = i;
       map.image = frames.images[i];
       map.needsUpdate = true;
+      return true;
     },
     /** `x`, `y` = page position of the photo's top left corner, `size` = page units per photo pixel. */
     place(x: number, y: number, size: number, depth: number) {
