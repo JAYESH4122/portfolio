@@ -13,7 +13,7 @@ export function Hero() {
           <p className="label">01 / Hero — Standby</p>
           <div className="hero-title">
             <h1 id="hero-title">
-              <span>Jayesh <span aria-hidden="true">/</span> PJ </span>
+              <span>Jayesh<span className="name-dot">.</span>PJ </span>
               <span>Portfolio</span>
             </h1>
             <Stamp className="hero-stamp" lines={["Full-stack", "developer"]} note={site.availability} />

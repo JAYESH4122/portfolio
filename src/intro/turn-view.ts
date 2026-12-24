@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 import { createHeroView, type Intro, type IntroKit, type IntroSet } from "@/three/hero-view";
 import { ramp } from "@/three/motion";
-import { loadFrames, PHOTO, PX_PER_MM } from "./frames";
+import { loadFrames, PHOTO, PX_PER_MM, TURN_FRAMES } from "./frames";
 import { BEAT, CHOOSE } from "./timing";
 import { createTurnCamera } from "./turn-camera";
 import { createTurnFigure } from "./turn-figure";
@@ -17,7 +17,7 @@ const LAST_O = 17;
 
 /** I turn, aim and fire: replaces the approved opening until the camera has joined the bullet. */
 function createTurnIntro({ hero, photo, scene, paper, cast, figure, gun, laser, flyer, mode }: IntroKit): Intro {
-  const frames = loadFrames(mode, window.innerWidth < 900);
+  const frames = loadFrames(TURN_FRAMES[mode], window.innerWidth < 900);
   const turn = createTurnFigure(frames);
   turn.group.visible = false;
   scene.add(turn.group);

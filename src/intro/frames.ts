@@ -1,4 +1,4 @@
-import type { StoryMode } from "@/config/site";
+import snap from "../../public/images/snap/hands.json";
 import aim from "../../public/images/turn-silhouette/aim/hands.json";
 import point from "../../public/images/turn-silhouette/point/hands.json";
 
@@ -13,14 +13,16 @@ export const PHOTO = { width: 701, height: 1050 };
 export const PX_PER_MM = 1.06;
 
 /** Grey stand-ins until the photos of the turn exist. `hands` = palm (or fingertip) x, y and the barrel's angle in degrees, per frame. */
-const SETS = {
+export const TURN_FRAMES = {
   shot: { folder: "/images/turn-silhouette/aim", hands: aim },
   clean: { folder: "/images/turn-silhouette/point", hands: point },
 };
 
+/** The photos of the snap. `hands` = where the fingers meet, the start of the ripple; nothing is ever placed there. */
+export const SNAP_FRAMES = { folder: "/images/snap", hands: snap };
+
 /** Loads the frames in the background: a coarse set first, then the ones in between. */
-export function loadFrames(mode: StoryMode, phone: boolean) {
-  const { folder, hands: all } = SETS[mode];
+export function loadFrames({ folder, hands: all }: { folder: string; hands: number[][] }, phone: boolean) {
   const step = phone ? 2 : 1;
   const hands = all.filter((_, i) => (all.length - 1 - i) % step === 0);
   const last = hands.length - 1;

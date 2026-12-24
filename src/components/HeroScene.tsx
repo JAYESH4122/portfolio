@@ -3,10 +3,11 @@
 import { useEffect, useRef } from "react";
 import { HERO_INTRO, STORY_MODE } from "@/config/site";
 
-const loadView = () =>
-  HERO_INTRO === "turn"
-    ? import("@/intro/turn-view").then((module) => module.createTurnView)
-    : import("@/three/hero-view").then((module) => module.createHeroView);
+const loadView = () => {
+  if (HERO_INTRO === "snap") return import("@/intro/snap-view").then((module) => module.createSnapView);
+  if (HERO_INTRO === "turn") return import("@/intro/turn-view").then((module) => module.createTurnView);
+  return import("@/three/hero-view").then((module) => module.createHeroView);
+};
 
 /** Adds depth and the scroll story once the page has loaded. Without WebGL the still hero simply stays. */
 export function HeroScene() {

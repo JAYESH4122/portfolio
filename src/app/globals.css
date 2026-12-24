@@ -220,7 +220,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   transform: scaleY(var(--title-stretch));
   transform-origin: 0 0;
 }
-.hero h1 [aria-hidden] { margin-inline: -0.14em; }
+.name-dot { color: var(--red); }
 .hero-stamp { position: absolute; z-index: 2; top: calc(112 * var(--t)); right: calc(-8 * var(--t)); font-size: calc(16 * var(--t)); }
 .tagline { margin-top: 12px; color: var(--red); font-size: 25px; line-height: 1.3; }
 .tagline [aria-hidden] { font-size: 1.35em; line-height: 0; vertical-align: -0.06em; }

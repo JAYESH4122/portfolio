@@ -34,6 +34,7 @@ const RINGS: { letter: number; open: readonly [number, number] }[] = [
   { letter: 10, open: [0.545, 0.62] },
 ];
 const CLOSE = [0.8, 0.9] as const;
+const RED = "#c4221e";
 
 /** What another opening may move. It is asked before the shot; after its hand-off nothing of it is left. */
 export type IntroKit = {
@@ -50,7 +51,9 @@ export type IntroKit = {
 };
 export type IntroSet = {
   phone: boolean; width: number; height: number; box: DOMRect; distance: number; unit: number; calibre: number;
-  letters: Letter[]; path: ReturnType<typeof createFlightPath>;
+  letters: Letter[]; stamp: ReturnType<typeof paintStamp>; path: ReturnType<typeof createFlightPath>;
+  /** Height of the photo and of the black border, in page pixels. */
+  photoHeight: number; border: number;
 };
 export type Intro = {
   /** After everything has been measured. */
@@ -58,7 +61,11 @@ export type Intro = {
   choose(t: number): void;
   solid(t: number): number | null;
   camera(t: number, approved: number[]): number[];
+  /** How much of the breathing and of the pointer's pull is left, 0 to 1. */
+  calm?(t: number): number;
   update(now: { t: number; time: number; kick: number; view: WindowCamera; line: { y: number; z: number }; face: number }): void;
+  /** Drawn on top of the finished hero picture. */
+  after?(renderer: WebGLRenderer, view: WindowCamera, t: number): void;
   dispose(): void;
 };
 
@@ -141,8 +148,10 @@ export async function createHeroView(
     const depth = 62.6 * unit;
     const wall = 115 * unit;
     const ink = createInk(neutral, brass.casing.roughnessMap!, fontSize);
+    // The full stop in the name is the only red letter.
+    const dotInk = ink.clone(0.9, 0.6, "#b2241f", RED);
     const letters: Letter[] = measureLetters(title).map((item) => {
-      const letter = createLetter(item, fontSize, depth, ink.material);
+      const letter = createLetter(item, fontSize, depth, (item.char === "." ? dotInk : ink).material);
       const [x, y] = page(letter.x, letter.y);
       return { ...letter, x, y };
     });
@@ -179,7 +188,7 @@ export async function createHeroView(
     range.selectNodeContents(about.children[0]);
     const right = range.getBoundingClientRect().right;
     return {
-      phone, width, height, box, distance, unit, depth, ink, letters, texts, stamp, broken, path, calibre, headline, photoHeight,
+      phone, width, height, box, distance, unit, depth, ink, dotInk, letters, texts, stamp, broken, path, calibre, headline, photoHeight,
       heroHeight: box.height,
       border: find(".hero-border").offsetHeight,
       /** Where the bullet passes the finished headline, in document pixels. */
@@ -197,6 +206,7 @@ export async function createHeroView(
         broken.dispose();
         headline.dispose();
         ink.material.dispose();
+        dotInk.material.dispose();
         pieceInk.material.dispose();
         ink.disposeMap();
       },
@@ -317,7 +327,7 @@ export async function createHeroView(
       eased.x = damp(eased.x, pointer.x, 2.6, delta);
       eased.y = damp(eased.y, pointer.y, 2.6, delta);
       const hold = ramp(t, 0.27, 0.3) * (1 - ramp(t, 0.4, 0.46));
-      const life = lerp(1, 0.4, ramp(t, 0.04, 0.2)) * (1 - hold);
+      const life = lerp(1, 0.4, ramp(t, 0.04, 0.2)) * (1 - hold) * (intro?.calm?.(t) ?? 1);
       const wake = Math.min(time / 3, 1) * life;
       const breath = Math.sin(time * 0.8) * wake;
       const sway = Math.sin(time * 0.37) * wake;
@@ -342,7 +352,7 @@ export async function createHeroView(
       cast.visible = t < 0.19;
 
       // --- Letters: thickness, the three doors, and a tremble as the bullet goes by.
-      set.ink.solid = solid;
+      set.ink.solid = set.dotInk.solid = solid;
       paper.material.opacity = 0.17 * solid;
       const flight = path.bullet(t);
       letters.forEach((letter, i) => {
@@ -423,6 +433,7 @@ export async function createHeroView(
       if (edge > 0) {
         renderer.setScissor(0, height - edge, width, edge);
         renderer.render(scene, camera);
+        intro?.after?.(renderer, camera, t);
       }
       // ... then what falls past it ...
       const past = Math.min(height - edge, height * ramp(t, 0.735, 0.84));
