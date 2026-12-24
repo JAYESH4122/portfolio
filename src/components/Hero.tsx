@@ -1,4 +1,5 @@
 import { site, STORY_MODE } from "@/config/site";
+import { HeroScene } from "./HeroScene";
 import { Arrow, Crosshair } from "./Icons";
 import { Portrait } from "./Portrait";
 import { Stamp } from "./Stamp";
@@ -20,6 +21,7 @@ export function Hero() {
         <p className="role">{site.role} • {site.location}</p>
       </div>
       <Portrait />
+      <HeroScene />
       <a className="scroll-cue" href="#about">
         {aiming && <Crosshair />}
         <span>{aiming ? "Scroll to aim" : "Scroll to start"} <Arrow down /></span>

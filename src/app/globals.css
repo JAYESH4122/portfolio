@@ -29,7 +29,7 @@
 @media (min-width: 900px) {
   :root {
     --gutter: calc(30.5 * var(--u));
-    --header: calc(46 * var(--h));
+    --header: round(46 * var(--h), 1px);
     --label: clamp(12px, 9.4 * var(--u), 18px);
     --text: clamp(15px, 12.2 * var(--u), 24px);
   }
@@ -198,18 +198,34 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   transform-origin: 0 0;
 }
 .hero h1 [aria-hidden] { margin-inline: -0.14em; }
-.hero-stamp { position: absolute; top: calc(112 * var(--t)); right: calc(-8 * var(--t)); font-size: calc(16 * var(--t)); }
+.hero-stamp { position: absolute; z-index: 2; top: calc(112 * var(--t)); right: calc(-8 * var(--t)); font-size: calc(16 * var(--t)); }
 .tagline { margin-top: 12px; color: var(--red); font-size: 25px; line-height: 1.3; }
 .tagline [aria-hidden] { font-size: 1.35em; line-height: 0; vertical-align: -0.06em; }
 .role { font-family: var(--mono); font-size: 14px; text-transform: uppercase; }
 
-.portrait { position: relative; flex: 1 1 260px; margin-top: 22px; }
-.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 18% 100%; filter: grayscale(1); }
+/* The box hugs the photo, so the shadow and the 3D relief can line up with it. */
+.portrait {
+  position: relative;
+  flex: 1 1 260px;
+  margin: 22px var(--gutter) 0;
+}
+.portrait img, .portrait-shadow { position: absolute; bottom: 0; left: 1%; aspect-ratio: 701 / 1050; height: min(100%, (100vw - 2 * var(--gutter)) * 1.4); }
+.portrait img { width: auto; max-width: none; filter: grayscale(1); }
+.portrait-shadow::before {
+  content: "";
+  position: absolute;
+  inset: -16.8% -25% -22.8% -15%;
+  background: url("/images/portrait-shadow.png") 0 0 / 100% 100%;
+  opacity: 0.2;
+  transform: translateX(-10%);
+}
+.hero-canvas { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hero[data-scene="ready"] .portrait img { opacity: 0; }
 
-.scroll-cue { position: absolute; right: var(--gutter); bottom: 34px; display: grid; justify-items: end; gap: 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
+.scroll-cue { position: absolute; z-index: 2; right: var(--gutter); bottom: 34px; display: grid; justify-items: end; gap: 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
 .scroll-cue > span { display: inline-flex; align-items: center; }
 .crosshair { width: 30px; height: 30px; }
-.hero-border { flex: none; height: 20px; background: var(--ink); }
+.hero-border { position: relative; z-index: 2; flex: none; height: 20px; background: var(--ink); }
 
 /* ---------- About and skills ---------- */
 
@@ -284,6 +300,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .tagline { margin-top: calc(16 * var(--h)); font-size: calc(23.5 * var(--h)); }
   .role { margin-top: calc(1 * var(--h)); font-size: clamp(12px, 13.6 * var(--h), 28px); }
   .portrait { position: absolute; right: 8.8%; bottom: calc(30 * var(--h)); width: calc(262 * var(--h)); height: calc(395 * var(--h)); margin: 0; }
+  .portrait img, .portrait-shadow { left: 0; height: 100%; }
   .scroll-cue { bottom: calc(56 * var(--h)); font-size: clamp(11px, 9.2 * var(--h), 18px); }
   .crosshair { width: calc(25 * var(--h)); height: calc(25 * var(--h)); }
   .hero-border { position: absolute; inset: auto 0 0; height: calc(30 * var(--h)); }
@@ -322,4 +339,20 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .contact-card a { padding-block: 2px; }
   .contact-email { font-size: calc(14.5 * var(--u)); }
   .footer { padding-block: calc(9 * var(--u)); font-size: clamp(11px, 8 * var(--u), 15px); }
+}
+
+/* ---------- /models review page ---------- */
+
+.models { position: relative; margin-top: 20px; }
+.models-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.model-grid { display: grid; gap: 16px; margin-bottom: 40px; }
+.model-box { height: 420px; border: 1px solid var(--ink); cursor: grab; touch-action: pan-y; }
+.model-grid h2 { margin-top: 8px; font-size: 27px; }
+.light-check { position: relative; height: 560px; margin-top: 10px; border: 1px solid var(--ink); overflow: clip; }
+.light-check .portrait { position: absolute; left: 7%; bottom: 0; width: 60%; height: 88%; margin: 0; }
+.models[data-scene="ready"] .portrait img { opacity: 0; }
+
+@media (min-width: 900px) {
+  .model-grid { grid-template-columns: repeat(3, 1fr); }
+  .light-check { height: 720px; }
 }
