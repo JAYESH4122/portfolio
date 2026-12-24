@@ -1,33 +1,50 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { STORY_MODE } from "@/config/site";
 
-/** Adds depth to the hero once the page has loaded. Without WebGL the still photo simply stays. */
+/** Adds depth and the scroll story once the page has loaded. Without WebGL the still hero simply stays. */
 export function HeroScene() {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = ref.current!;
     const hero = canvas.parentElement!;
+    const track = hero.parentElement!;
     let cancelled = false;
     let dispose = () => {};
 
     const start = async () => {
-      const [{ Stage }, { createHeroView }] = await Promise.all([import("@/three/stage"), import("@/three/hero-view")]);
+      const [{ Stage }, { createHeroView }, { createHeroStory }] = await Promise.all([
+        import("@/three/stage"),
+        import("@/three/hero-view"),
+        import("@/story/hero-story"),
+      ]);
       if (cancelled) return;
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const stage = new Stage(
         canvas,
         () => (hero.dataset.scene = "ready"),
-        () => delete hero.dataset.scene,
+        () => standDown(),
       );
-      dispose = () => stage.dispose();
-      const view = await createHeroView(hero, still);
+      const story = createHeroStory(track, hero, STORY_MODE, still);
+      dispose = () => {
+        story.dispose();
+        stage.dispose();
+      };
+      const view = await createHeroView(hero, stage.renderer, story.state, STORY_MODE, still);
       if (cancelled) return view.dispose();
       stage.add(view);
     };
-    const run = () => start().catch((error) => {
+    /** Back to the plain hero, without the pin. */
+    const standDown = () => {
       dispose();
+      dispose = () => {};
+      delete hero.dataset.scene;
+      track.dataset.story = "off";
+    };
+    const run = () => start().catch((error) => {
+      standDown();
       console.info("3D is off, showing the still hero.", error);
     });
 

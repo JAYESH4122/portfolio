@@ -179,9 +179,21 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 
 /* ---------- Hero: phone = name on top, photo below ---------- */
 
+/* The hero stays on screen while its track scrolls past: story length x screens. */
+.hero-track {
+  --screens: 2.8;
+  --story-length: 0.5;
+  position: relative;
+  height: calc(100svh - var(--header) + var(--screens) * var(--story-length) * 100svh);
+}
+.hero-track[data-story="off"] { height: auto; }
+@media (max-height: 500px) { .hero-track { height: auto; } }
+#aim { position: absolute; top: calc(var(--screens) * 38svh); }
+
 .hero {
   --t: min(calc((100vw - 2 * var(--gutter)) / 424), calc(100svh / 760));
-  position: relative;
+  position: sticky;
+  top: var(--header);
   display: flex;
   flex-direction: column;
   min-height: calc(100svh - var(--header));
@@ -202,6 +214,24 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .tagline { margin-top: 12px; color: var(--red); font-size: 25px; line-height: 1.3; }
 .tagline [aria-hidden] { font-size: 1.35em; line-height: 0; vertical-align: -0.06em; }
 .role { font-family: var(--mono); font-size: 14px; text-transform: uppercase; }
+
+.hero-title h1, .hero-stamp, .tagline, .role {
+  opacity: var(--copy, 1);
+  translate: calc(var(--px, 0px) - var(--slide, 0) * 100vw) var(--py, 0px);
+}
+.portrait-shadow, .hero-grid { translate: var(--px, 0px) var(--py, 0px); }
+.hero-grid {
+  --cell: calc(100vw / 6);
+  position: absolute;
+  inset: -40px;
+  visibility: hidden;
+  background-image: linear-gradient(var(--ink) 1px, transparent 1px), linear-gradient(90deg, var(--ink) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  opacity: 0.13;
+}
+.hero-panel { position: absolute; z-index: 3; inset: 0; visibility: hidden; background: var(--ink); }
+.hero[data-act="two"] .hero-grid { visibility: visible; }
+.hero[data-act="two"] .portrait { visibility: hidden; }
 
 /* The box hugs the photo, so the shadow and the 3D relief can line up with it. */
 .portrait {
@@ -292,6 +322,8 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .nav { position: absolute; left: 48%; display: flex; gap: calc(20 * var(--u)); }
   .nav a, .menu-button { font-size: clamp(12px, 9.2 * var(--h), 18px); }
 
+  .hero-track { --screens: 4; }
+  .hero-grid { --cell: calc(100vw / 16); }
   .hero { --t: var(--h); display: block; height: calc(100svh - var(--header)); min-height: 0; }
   .hero-copy { padding-top: calc(26 * var(--h)); }
   .hero .label { font-size: clamp(11px, 9.4 * var(--h), 18px); }

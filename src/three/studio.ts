@@ -14,12 +14,14 @@ import {
 /** Everything is lit from the upper right, in front, so every shadow falls to the lower left. */
 export const KEY = new Vector3(0.62, 0.95, 0.72).normalize();
 
-/** What the brass reflects: a warm paper room, one big softbox, a rim strip and dark cards. */
-export function createStudio(renderer: WebGLRenderer) {
+/** What the metal reflects: a warm paper room, one big softbox, a rim strip and dark cards. `neutral` takes the warmth out, for black steel. */
+export function createStudio(renderer: WebGLRenderer, neutral = false) {
   const room = new Scene();
   const box = new BoxGeometry();
   const add = (color: string, power: number, position: number[], size: number[], side = 0) => {
-    const material = new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: side ? BackSide : 0 });
+    const tone = new Color(color);
+    if (neutral) tone.setScalar(tone.g);
+    const material = new MeshBasicMaterial({ color: tone.multiplyScalar(power), side: side ? BackSide : 0 });
     const mesh = new Mesh(box, material);
     mesh.position.fromArray(position);
     mesh.scale.fromArray(size);
