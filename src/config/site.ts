@@ -6,6 +6,15 @@ export type StoryMode = "shot" | "clean";
  */
 export const STORY_MODE: StoryMode = "shot";
 
+export type HeroIntro = "current" | "turn";
+
+/**
+ * How the hero opens, from the first scroll to the shot. After the shot both are the same.
+ * "current" – the approved version (hero-v1-approved): the photo leaves, the pistol comes in.
+ * "turn"    – Jayesh turns, aims and fires. Lives in src/intro.
+ */
+export const HERO_INTRO: HeroIntro = "current";
+
 export const site = {
   name: "Jayesh PJ",
   role: "Full-stack developer",
