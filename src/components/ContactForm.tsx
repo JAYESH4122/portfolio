@@ -48,19 +48,19 @@ export function ContactForm() {
     <form className="form" action={post} onSubmit={send} aria-busy={pending}>
       <label className="field">
         <span>Name</span>
-        <input {...field("name")} autoComplete="name" maxLength={100} required />
+        <input className="slot" {...field("name")} autoComplete="name" maxLength={100} required />
       </label>
       <label className="field">
         <span>Email</span>
-        <input {...field("email")} type="email" autoComplete="email" maxLength={200} required />
+        <input className="slot" {...field("email")} type="email" autoComplete="email" maxLength={200} required />
       </label>
       <label className="field field-wide">
         <span>Project type</span>
-        <input {...field("type")} maxLength={150} />
+        <input className="slot" {...field("type")} maxLength={150} />
       </label>
       <label className="field field-wide field-message">
         <span>Tell me about your project</span>
-        <textarea {...field("message")} rows={2} maxLength={5000} required />
+        <textarea className="slot" {...field("message")} rows={2} maxLength={5000} required />
       </label>
       <label className="trap" aria-hidden="true">
         Leave this empty

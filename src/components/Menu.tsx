@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { navLinks, site } from "@/config/site";
+import { Logo } from "./Logo";
 
 export function Menu() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -20,7 +21,7 @@ export function Menu() {
       </button>
       <dialog ref={dialog} className="menu" aria-label="Menu">
         <div className="header">
-          <span className="logo">{site.name}</span>
+          <span className="logo"><Logo /></span>
           <button type="button" className="menu-button is-open" onClick={close}>Close</button>
         </div>
         <nav className="menu-links" aria-label="Menu">

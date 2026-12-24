@@ -1,4 +1,5 @@
 import { Color, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, TextureLoader, Vector2, type BufferGeometry } from "three";
+import { asset } from "./asset";
 import { lathe, type Corner } from "./lathe";
 
 export type BrassMaterials = Awaited<ReturnType<typeof loadBrass>>;
@@ -7,8 +8,8 @@ export type BrassMaterials = Awaited<ReturnType<typeof loadBrass>>;
 export async function loadBrass() {
   const loader = new TextureLoader();
   const [normalMap, surface] = await Promise.all([
-    loader.loadAsync("/images/brass-normal.webp"),
-    loader.loadAsync("/images/brass-surface.webp"),
+    loader.loadAsync(asset("/images/brass-normal.webp")),
+    loader.loadAsync(asset("/images/brass-surface.webp")),
   ]);
   for (const map of [normalMap, surface]) {
     map.wrapS = map.wrapT = RepeatWrapping;
@@ -140,7 +141,7 @@ export function createCoin({ coin }: BrassMaterials, detail = 1) {
   ];
   const reeds = 96;
   const geometry = lathe(profile, {
-    segments: reeds * Math.max(4, Math.round(8 * detail)),
+    segments: reeds * Math.max(2, Math.round(8 * detail)),
     step: 0.1,
     relief: (angle, r, y) => (r > 0.985 ? -0.011 * (0.5 + 0.5 * Math.cos(reeds * angle)) * bump(y, -0.068, 0.068, 0.012) : 0),
     dirt: (r, y) => {
