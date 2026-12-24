@@ -3,7 +3,9 @@ import {
   TextureLoader, Vector3, type WebGLRenderer,
 } from "three";
 import type { StoryMode } from "@/config/site";
-import { TIME, type StoryState } from "@/story/hero-story";
+import { TIME, type createHeroStory } from "@/story/hero-story";
+import { moveAnchors } from "@/story/anchors";
+import { contentScroll, createPagePath, type PagePath } from "@/story/page-path";
 import { createSmoke } from "./air";
 import { createBreak, LOOSE } from "./break";
 import { createBullet, createCoin, loadBrass } from "./brass";
@@ -14,6 +16,7 @@ import { createHeadline } from "./headline";
 import { createInk } from "./ink";
 import { createLetter, measureLetters, type Letter } from "./letters";
 import { ramp, settle, type V3 } from "./motion";
+import { createPageFlight } from "./page-flight";
 import { paintStamp, paintText } from "./paint";
 import type { View } from "./stage";
 import { createKeyLight, createStudio, KEY } from "./studio";
@@ -42,9 +45,10 @@ export async function createHeroView(
   hero: HTMLElement,
   canvas: HTMLCanvasElement,
   renderer: WebGLRenderer,
-  state: StoryState,
+  story: ReturnType<typeof createHeroStory>,
   mode: StoryMode,
 ): Promise<View> {
+  const { state } = story;
   const find = <T extends HTMLElement>(selector: string, root: ParentNode = hero) => root.querySelector<T>(selector)!;
   const title = find("h1");
   const photo = find<HTMLImageElement>(".portrait img");
@@ -92,6 +96,7 @@ export async function createHeroView(
   scene.add(key, key.target, fill, paper, cast, figure.mesh, laser.group, flyer);
   if (gun) scene.add(gun.group);
   const coin = createCoin(brass, 0.6);
+  const flightScene = createPageFlight(body as Mesh<never, MeshBasicMaterial>, !!gun, warm);
 
   /** Everything that is measured from the page, rebuilt when its size changes. */
   const build = () => {
@@ -150,7 +155,8 @@ export async function createHeroView(
       heroHeight: box.height,
       border: find(".hero-border").offsetHeight,
       /** Where the bullet passes the finished headline, in document pixels. */
-      beside: [phone ? width - 26 : right + 46 * unit, (about.getBoundingClientRect().top + last.bottom) / 2 + window.scrollY],
+      beside: [phone ? width - 26 : right + 46 * unit, (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
+      bulletLength: phone ? 44 : 64,
       dispose() {
         scene.remove(group);
         letters.forEach(({ mesh }) => mesh.geometry.dispose());
@@ -172,6 +178,32 @@ export async function createHeroView(
   await renderer.compileAsync(scene, camera);
   await renderer.compileAsync(set.headline.scene, pageCamera);
 
+  // --- The rest of the page: measured again whenever it changes its height.
+  const track = hero.parentElement!;
+  const main = hero.closest("main")!;
+  const hold = find(".hold", main);
+  let page: PagePath | null = null;
+  let restoreAnchors = () => {};
+  let stale = true;
+  let arrived = false;
+  const observer = new ResizeObserver(() => (stale = true));
+  observer.observe(main);
+  const measurePage = () => {
+    stale = false;
+    page?.clear();
+    restoreAnchors();
+    restoreAnchors = () => {};
+    page = null;
+    if (!state.playing) return;
+    const pin = parseFloat(getComputedStyle(track).getPropertyValue("--pin"));
+    page = createPagePath(set.beside, (track.offsetHeight - hero.offsetHeight) / pin, set.bulletLength * (gun ? 1 : 0.4));
+    if (page.anchors.about > 0) restoreAnchors = moveAnchors(hold, page.anchors);
+    if (arrived) story.refresh();
+    // A link from another page has jumped before the markers were in place.
+    else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+    arrived = true;
+  };
+
   const pointer = { x: 0, y: 0 };
   const eased = { x: 0, y: 0 };
   const move = (event: PointerEvent) => {
@@ -189,6 +221,9 @@ export async function createHeroView(
   let since = 100;
   let sinceHit = 100;
   let size = "";
+  let last = "";
+  /** Everything a frame of the page part depends on. */
+  const moment = () => `${window.scrollY} ${state.scroll.toFixed(2)} ${state.now}`;
   const point = new Vector3();
   const from = new Vector3();
   const target = new Vector3();
@@ -201,12 +236,37 @@ export async function createHeroView(
       if (size) {
         set.dispose();
         set = build();
+        stale = true;
       }
       size = next;
     },
     render(_renderer, time, delta) {
       const t = state.now;
-      const { path, unit, depth, letters, stamp, broken, headline, calibre, width, height, box, distance } = set;
+      if (stale) measurePage();
+      // The canvas stays put when the hero is let go, so its picture is lifted along with it.
+      const top = canvas.getBoundingClientRect().top;
+      const lift = Math.max(0, top - hero.getBoundingClientRect().top);
+      const onPage = (left: number, y: number): [number, number] => [left - set.box.left - set.width / 2, set.height / 2 - (y - top)];
+
+      // --- The page after the hero: dividers, lists, cards and the full stop follow the bullet.
+      const along = page ? page.distance(state.scroll) : 0;
+      page?.update(along);
+      const drawFlight = () => {
+        if (!page || t < TIME.page) return;
+        const moved = contentScroll();
+        flightScene.update(page, along, set.bulletLength, (x, y) => onPage(x, y - moved), set.distance);
+        renderer.setScissor(0, 0, set.width, set.height);
+        renderer.clearDepth();
+        renderer.shadowMap.autoUpdate = true;
+        renderer.render(flightScene.scene, pageCamera);
+      };
+      last = moment();
+      if (t >= TIME.end && lift >= set.heroHeight) {
+        set.headline.show();
+        drawFlight();
+        return;
+      }
+      const { path, unit, depth, letters, stamp, broken, headline, calibre, width, height, distance } = set;
       const wy = path.y;
       const line = { y: wy(LINE.y), z: LINE.z * unit };
 
@@ -217,11 +277,6 @@ export async function createHeroView(
       before = t;
 
       // Until the first scroll the headline is the real text; the letters then start as its exact copy.
-      // The canvas stays put when the hero is let go, so its picture is lifted along with it.
-      const top = canvas.getBoundingClientRect().top;
-      const lift = Math.max(0, top - hero.getBoundingClientRect().top);
-      const onPage = (left: number, y: number): [number, number] => [left - box.left - width / 2, height / 2 - (y - top)];
-
       const act = t > 0.004 ? "3d" : "page";
       if (hero.dataset.act !== act) hero.dataset.act = act;
       const solid = ramp(t, ...TIME.solid);
@@ -290,17 +345,14 @@ export async function createHeroView(
       laser.update(from, target, t < TIME.shot ? reach : 0, unit);
 
       // --- Bullet: straight through the rings, then down with the pieces.
-      flyer.visible = (gun ? t > TIME.shot : enter > 0) && t < TIME.end;
+      flyer.visible = (gun ? t > TIME.shot : enter > 0) && t < TIME.page;
       point.set(gun || t > TIME.shot ? flight : muzzle, line.y, line.z);
       const drop = ramp(t, 0.765, 0.9);
       if (drop > 0) {
         // A place on screen, turned into a point in front of the moving camera.
         const [bx, by] = onPage(set.beside[0], set.beside[1] - window.scrollY);
-        const away = ramp(t, 0.955, TIME.end);
-        const px = bx;
-        const py = lerp(by, -height * 0.62, away);
-        const far = (distance * calibre * 3.1) / (set.phone ? 44 : 64);
-        target.set((px / (width / 2)), (py / (height / 2)), 0.5).unproject(camera).sub(camera.position).normalize();
+        const far = (distance * calibre * 3.1) / set.bulletLength;
+        target.set(bx / (width / 2), by / (height / 2), 0.5).unproject(camera).sub(camera.position).normalize();
         const straight = point.set(0, 0, -1).applyQuaternion(camera.quaternion).dot(target);
         target.multiplyScalar(far / straight).add(camera.position);
         point.set(flight, line.y, line.z).lerp(target, drop);
@@ -358,8 +410,14 @@ export async function createHeroView(
         renderer.clearDepth();
         renderer.render(headline.scene, pageCamera);
       }
+      drawFlight();
     },
+    still: () => !stale && state.now >= TIME.end && moment() === last,
     dispose() {
+      observer.disconnect();
+      page?.clear();
+      restoreAnchors();
+      flightScene.dispose();
       delete hero.dataset.act;
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);

@@ -47,6 +47,15 @@ export function letterFit(box: LetterBox, fontSize: number) {
   return { sx: fontSize / font.upm, sy, baseline: box.top + font.ascent * sy };
 }
 
+/** The ink of a letter on screen: its centre and size, without the space around it. */
+export function inkBox(box: LetterBox, fontSize: number) {
+  const { sx, sy, baseline } = letterFit(box, fontSize);
+  const points = glyphShapes(box.char, sx, sy).flatMap((shape) => shape.getPoints());
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  const [left, right, low, high] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { x: box.left + (left + right) / 2, y: baseline - (low + high) / 2, width: right - left, height: high - low };
+}
+
 /** Solid letter, centred on its ink so it can turn in place. The front face is at z = 0, the body goes back. */
 export function createLetter(box: LetterBox, fontSize: number, depth: number, material: Material) {
   const { sx, sy, baseline } = letterFit(box, fontSize);

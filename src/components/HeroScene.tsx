@@ -25,7 +25,7 @@ export function HeroScene() {
       if (cancelled) return;
       const stage = new Stage(
         canvas,
-        track,
+        hero.closest("main")!,
         () => (hero.dataset.scene = "ready"),
         () => standDown(),
       );
@@ -34,7 +34,7 @@ export function HeroScene() {
         story.dispose();
         stage.dispose();
       };
-      const view = await createHeroView(hero, canvas, stage.renderer, story.state, STORY_MODE);
+      const view = await createHeroView(hero, canvas, stage.renderer, story, STORY_MODE);
       if (cancelled) return view.dispose();
       stage.add(view);
     };

@@ -9,6 +9,8 @@ export type View = {
   /** Called before every frame, with seconds since start and since the last frame. */
   render(renderer: WebGLRenderer, time: number, delta: number): void;
   dispose(): void;
+  /** True when the next frame would look exactly like the last one. */
+  still?(): boolean;
 };
 
 /** The page's single canvas. Draws only what is on screen, and stops when nothing is. */
@@ -73,6 +75,10 @@ export class Stage {
 
     const origin = this.canvas.getBoundingClientRect();
     const { width, height } = origin;
+    if (this.started && this.views.every((view) => view.still?.())) {
+      this.frame = requestAnimationFrame(this.tick);
+      return;
+    }
     const ratio = Math.min(window.devicePixelRatio, 2);
     if (this.canvas.width !== Math.floor(width * ratio) || this.canvas.height !== Math.floor(height * ratio)) {
       this.renderer.setPixelRatio(ratio);

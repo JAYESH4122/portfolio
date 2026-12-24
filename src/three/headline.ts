@@ -1,5 +1,6 @@
 import { Group, Mesh, PlaneGeometry, Scene, ShadowMaterial, type Texture } from "three";
 import { TIME } from "@/story/hero-story";
+import { contentScroll } from "@/story/page-path";
 import type { createInk } from "./ink";
 import { createLetter, measureLetters, type Letter } from "./letters";
 import { ramp, random } from "./motion";
@@ -30,7 +31,7 @@ export function createHeadline(heading: HTMLElement, ink: ReturnType<typeof crea
     const material = ink.clone();
     for (const box of measureLetters(element)) {
       // Stored relative to the document, because About moves while the letters fall.
-      const letter = createLetter({ ...box, top: box.top + window.scrollY }, size, size * 0.16, material.material);
+      const letter = createLetter({ ...box, top: box.top + contentScroll() }, size, size * 0.16, material.material);
       group.add(letter.mesh);
       letters.push({ ...letter, line, a: rand(), b: rand(), c: rand(), start: 0 });
     }

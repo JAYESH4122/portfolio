@@ -18,17 +18,25 @@ export const TIME = {
   hit: 0.715,
   /** The pieces turn into the About headline. */
   land: [0.825, 0.95],
-  end: 1.02,
+  /** From here on the bullet follows the page itself. */
+  page: 0.93,
+  end: 1.09,
 } as const;
 
-export type StoryState = { now: number };
+export type StoryState = {
+  now: number;
+  /** The scroll position, following the real one softly. */
+  scroll: number;
+  /** False on screens where the page is shown without the story. */
+  playing: boolean;
+};
 
 /** Ties one number to the scroll position. Everything in the scene is worked out from it, so it runs backwards too. */
 export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
   gsap.registerPlugin(ScrollTrigger);
   // On a slow device the picture must still catch up with the scroll in real time.
   gsap.ticker.lagSmoothing(0);
-  const state: StoryState = { now: 0 };
+  const state: StoryState = { now: 0, scroll: 0, playing: false };
   const media = gsap.matchMedia();
 
   // Very short screens get the still hero: globals.css drops the pin at the same height.
@@ -47,10 +55,21 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
       })
       .to(state, { now: TIME.end, duration: TIME.end }, 0)
       .to(hero.querySelector(".scroll-cue"), { autoAlpha: 0, duration: 0.05 }, 0.01);
+    gsap.fromTo(state, { scroll: 0 }, {
+      scroll: () => ScrollTrigger.maxScroll(window),
+      ease: "none",
+      scrollTrigger: { start: 0, end: "max", scrub: 0.5, invalidateOnRefresh: true },
+    });
+    state.playing = true;
     return () => {
-      state.now = 0;
+      Object.assign(state, { now: 0, scroll: 0, playing: false });
     };
   });
 
-  return { state, dispose: () => media.revert() };
+  return {
+    state,
+    /** After the page has changed its height. */
+    refresh: () => ScrollTrigger.refresh(),
+    dispose: () => media.revert(),
+  };
 }

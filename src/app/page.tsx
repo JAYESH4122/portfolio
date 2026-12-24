@@ -7,8 +7,13 @@ export default function Home() {
   return (
     <main id="main">
       <Hero />
-      <About />
-      <Work />
+      {/* On wide screens About and the first projects stay in view while the bullet works on them. */}
+      <div className="hold">
+        <div>
+          <About />
+          <Work />
+        </div>
+      </div>
       <Contact />
     </main>
   );
