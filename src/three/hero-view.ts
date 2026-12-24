@@ -50,8 +50,8 @@ export type IntroKit = {
   mode: StoryMode;
 };
 export type IntroSet = {
-  phone: boolean; width: number; height: number; box: DOMRect; distance: number; unit: number; calibre: number;
-  letters: Letter[]; stamp: ReturnType<typeof paintStamp>; path: ReturnType<typeof createFlightPath>;
+  phone: boolean; width: number; height: number; box: DOMRect; distance: number; unit: number; depth: number; calibre: number;
+  letters: Letter[]; dotInk: ReturnType<typeof createInk>; stamp: ReturnType<typeof paintStamp>; path: ReturnType<typeof createFlightPath>;
   /** Height of the photo and of the black border, in page pixels. */
   photoHeight: number; border: number;
 };
@@ -61,6 +61,8 @@ export type Intro = {
   choose(t: number): void;
   solid(t: number): number | null;
   camera(t: number, approved: number[]): number[];
+  /** How far the last O has turned, 0 to 1. */
+  door?(t: number): number | null;
   /** How much of the breathing and of the pointer's pull is left, 0 to 1. */
   calm?(t: number): number;
   update(now: { t: number; time: number; kick: number; view: WindowCamera; line: { y: number; z: number }; face: number }): void;
@@ -359,7 +361,8 @@ export async function createHeroView(
         const near = i >= FIRST_P && t > TIME.shot ? Math.exp(-(((flight - letter.x) / (62 * unit)) ** 2)) : 0;
         const shake = near * Math.sin(t * 900 + i) * 0.011 * (1 - ramp(t, 0.72, 0.78));
         const ring = RINGS.find((item) => item.letter === i);
-        const open = ring ? ramp(t, ...ring.open) * (1 - ramp(t, ...CLOSE)) : 0;
+        const own = i === LAST_O ? intro?.door?.(t) : null;
+        const open = ring ? (own ?? ramp(t, ...ring.open)) * (1 - ramp(t, ...CLOSE)) : 0;
         letter.mesh.position.set(letter.x + (depth / 2) * open, letter.y, line.z * open + near * 1.5 * unit);
         letter.mesh.rotation.set(shake, (Math.PI / 2) * open + shake * 1.6, shake * 0.7);
         letter.mesh.scale.z = Math.max(solid, 0.0001);

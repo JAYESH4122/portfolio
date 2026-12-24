@@ -1,7 +1,10 @@
 import { MathUtils, Vector3 } from "three";
 import { createHeroView, type Intro, type IntroKit, type IntroSet } from "@/three/hero-view";
+import { LINE } from "@/three/flight-path";
 import { ramp } from "@/three/motion";
+import { createAssembly } from "./assembly";
 import { loadFrames, PHOTO, SNAP_FRAMES } from "./frames";
+import { createRedDot } from "./red-dot";
 import { createRipple } from "./ripple";
 import { createSnapCamera } from "./snap-camera";
 import { createSnapFigure } from "./snap-figure";
@@ -15,13 +18,22 @@ const REACH = { left: -132, top: -38 };
 const CLOSER = 1.05;
 const ASIDE = { desktop: 130, phone: 105 };
 
-/** I turn to my name and snap my fingers; the camera leaves me and joins the approved path. */
+/** The full stop of JAYESH.PJ, counted from the J. */
+const FULL_STOP = 6;
+/** In millimetres from the muzzle: where the dot lands in the open chamber, and the edge of the slide that pushes it in. */
+const CHAMBER = { x: 128, y: 8.4 };
+const BREECH = 109;
+const DOT = 9.6;
+
+/** I turn to my name and snap my fingers. Once I am gone the name builds the pistol, and its full stop is the bullet. */
 function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, flyer }: IntroKit): Intro {
   const phoneFrames = window.innerWidth < 900;
   const frames = loadFrames(SNAP_FRAMES, phoneFrames);
   const person = createSnapFigure(frames, paper.material);
   const ripple = createRipple();
-  scene.add(person.mesh);
+  const assembly = gun && createAssembly(gun, phoneFrames);
+  const dot = createRedDot(laser.red);
+  scene.add(person.mesh, dot.mesh, ...(assembly ? [assembly.group] : []));
 
   let set: IntroSet;
   let camera: ReturnType<typeof createSnapCamera>;
@@ -36,11 +48,10 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
   const from = new Vector3();
   const target = new Vector3();
 
-  /** Muzzle x while the pistol (clean mode: the dot) comes in by itself. */
-  const arrive = (t: number) => {
-    const enter = ramp(t, ...SNAP.enter);
-    return { enter, x: set.path.muzzle + (1 - enter) * 460 * set.unit };
-  };
+  /** Where the muzzle is while the pistol is built, where it fires, and where it is now. */
+  const muzzle = { build: new Vector3(), fire: new Vector3(), now: new Vector3() };
+  let mm = 1;
+  const way = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 
   return {
     place(next) {
@@ -63,10 +74,19 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
         top: Math.max(...letters.map((l) => l.y + l.height / 2)),
         bottom: Math.min(...letters.map((l) => l.y - l.height / 2)),
       };
+      mm = set.calibre / 8.9;
+      muzzle.fire.set(set.path.muzzle, set.path.y(LINE.y), LINE.z * unit);
       camera = createSnapCamera({
-        phone, width, height, distance, border, words,
+        phone, width, height, distance, border, words, mm, muzzle: muzzle.fire, approved: set.path.camera(SNAP.dot[1]),
         person: { left: turned.x + REACH.left * size, top: turned.y - REACH.top * size },
       });
+
+      muzzle.build.copy(camera.spot);
+      // The stamp hangs in front of the letters, so the pieces stay behind it as well.
+      const { stamp } = set;
+      const covered = { ...words, right: Math.max(words.right, stamp.x + stamp.width / 2) };
+      assembly?.place(letters, muzzle.build, mm, -set.depth, covered, 78 * unit);
+      dot.mesh.material = set.dotInk.material;
 
       const [fx, fy] = SNAP_FRAMES.hands[0];
       from.set(turned.x + fx * size, turned.y - fy * size, 0);
@@ -87,14 +107,22 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
       if (hero.dataset.intro !== name) hero.dataset.intro = name;
     },
     solid: (t) => (active ? ramp(t, ...SNAP.solid) : null),
-    camera: (t, approved) => (active ? camera(t, approved) : approved),
+    camera: (t, approved) => (active ? camera.pose(t, approved) : approved),
+    door: (t) => (active ? ramp(t, ...SNAP.door) : null),
     // From 0.3 on the approved version holds still by itself.
     calm: (t) => (active && t < 0.3 ? 1 - ramp(t, ...SNAP.calm) : 1),
     update({ t, line, face }) {
       const here = active && t >= SNAP.start && t < SNAP.gone;
       person.mesh.visible = here;
       person.shadow = here ? ramp(t, SNAP.start, 0.1) * (1 - ramp(t, 0.192, 0.218)) : 0;
-      if (!active || t >= SNAP.handoff[1]) return;
+      if (assembly) assembly.group.visible = false;
+      dot.mesh.visible = false;
+      if (!active) return;
+      // The full stop has gone to be the bullet, and does not come back.
+      const [leaves, lands] = gun ? SNAP.dot : SNAP.dotAlone;
+      const stop = set.letters[FULL_STOP];
+      if (t >= leaves) stop.mesh.visible = false;
+      if (t >= SNAP.handoff[1]) return;
 
       // --- The photo on the page, until the frames take over: by then it is as flat as they are.
       figure.stand = 0;
@@ -124,21 +152,54 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
       set.stamp.group.rotation.z += tremble(SNAP.ripple[0] + 0.004) * 0.05;
 
       // --- The pistol: never while he is there.
-      const { enter, x } = arrive(t);
-      const shown = !here && enter > 0;
-      if (gun) {
-        gun.group.visible = shown;
-        gun.group.position.x = x;
-        from.copy(gun.laserFrom).multiplyScalar(gun.group.scale.x).add(gun.group.position);
-      } else {
-        flyer.visible = shown;
-        flyer.position.x = x;
-        from.copy(flyer.position);
-      }
       const { unit } = set;
+      const { now } = muzzle;
+      now.lerpVectors(muzzle.build, muzzle.fire, ramp(t, ...SNAP.load));
+      const built = t >= SNAP.build[1];
+      const closed = ramp(t, ...SNAP.close);
+      if (gun && assembly) {
+        assembly.group.visible = !here && !built;
+        if (assembly.group.visible) assembly.update(t, now, mm);
+        gun.group.visible = !here && built;
+        gun.group.position.copy(now);
+        gun.pistol.recoil = 1 - closed;
+        from.copy(gun.laserFrom).multiplyScalar(gun.group.scale.x).add(now);
+      } else {
+        flyer.visible = false;
+        from.copy(now);
+      }
+
+      // --- The dot: out of the name in one curve, down into the chamber, and in with the slide.
+      if (t >= leaves && (!gun || closed < 1)) {
+        const p = MathUtils.clamp((t - leaves) / (lands - leaves), 0, 1);
+        const e = p * p * (2.2 - 1.2 * p);
+        const size = gun ? DOT * mm : 1.24 * set.calibre;
+        const [a, b, c, d] = way;
+        a.set(stop.x, stop.y, -set.depth / 2);
+        if (gun) d.set(now.x + CHAMBER.x * mm, now.y + CHAMBER.y * mm, now.z);
+        else d.copy(now);
+        b.set(a.x + (d.x - a.x) * 0.1, a.y + 0.72 * set.letters[0].height, 130 * unit);
+        c.set(d.x, d.y + (gun ? 105 * mm : 150 * unit), d.z + (gun ? 30 * mm : 90 * unit));
+        const u = 1 - e;
+        dot.mesh.position.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * e).addScaledVector(c, 3 * u * e * e).addScaledVector(d, e * e * e);
+        const small = ramp(p, 0.05, 0.75);
+        dot.mesh.scale.set(MathUtils.lerp(stop.width, size, small), MathUtils.lerp(stop.height, size, small), MathUtils.lerp(set.depth, size, small));
+        dot.round = ramp(p, 0.05, 0.6);
+        if (gun) {
+          // The breech of the closing slide takes it along into the barrel.
+          const push = Math.min(CHAMBER.x, BREECH + gun.pistol.travel * (1 - closed) - DOT / 2);
+          if (p === 1) dot.mesh.position.x = now.x + push * mm;
+          dot.mesh.visible = closed < 0.98;
+        } else {
+          // It arrives as the plain red that flies on from here.
+          set.dotInk.solid = 1 - ramp(p, 0.5, 1);
+          dot.mesh.visible = true;
+        }
+      }
+
       const reach = MathUtils.clamp((t - SNAP.laser[0]) / (SNAP.laser[1] - SNAP.laser[0]), 0, 1);
       target.set(face, line.y - 10 * unit, line.z + 17 * unit);
-      laser.update(from, target, shown ? reach : 0, unit);
+      laser.update(from, target, here ? 0 : reach, unit);
     },
     after(renderer, view, t) {
       if (!active) return;
@@ -150,6 +211,8 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
       frames.dispose();
       person.dispose();
       ripple.dispose();
+      assembly?.dispose();
+      dot.dispose();
       delete hero.dataset.intro;
     },
   };

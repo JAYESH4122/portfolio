@@ -14,11 +14,24 @@ export const SNAP = {
   leave: [0.18, 0.22],
   /** From here on he is not drawn at all, and only from here on the pistol may be. */
   gone: 0.222,
-  /** The camera joins the approved path. From the end on, everything is the approved version. */
-  handoff: [0.24, 0.33],
-  /** The pistol comes in on its own. Stands in for the assembly out of the letters (next step). */
-  enter: [0.25, 0.318],
-  laser: [0.31, 0.328],
+  /** He is gone: the camera steps back, so there is room for the pistol next to (on a phone: below) the letters. */
+  room: [0.224, 0.25],
+  /** The pieces: from the first one that leaves its letter to the last one that locks. */
+  build: [0.224, 0.309],
+  /** How long one piece is on its way. */
+  piece: 0.04,
+  /** The camera goes to the open chamber (on a phone the pistol comes along to its place) and waits there for the dot. */
+  load: [0.303, 0.3185],
+  /** It joins the approved path. From the end on, everything is the approved version. */
+  handoff: [0.322, 0.33],
+  /** The red dot leaves the name and drops into the open chamber. Clean mode: it flies alone, and takes its time. */
+  dot: [0.31, 0.321],
+  dotAlone: [0.25, 0.318],
+  /** The slide closes over it. */
+  close: [0.3215, 0.3265],
+  /** The last O turns out of the bullet's way. */
+  door: [0.31, 0.33],
+  laser: [0.3265, 0.3298],
 } as const;
 
 /** Before this moment nothing has moved, so the opening can still be chosen without a jump. */

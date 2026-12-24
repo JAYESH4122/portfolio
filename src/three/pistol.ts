@@ -100,6 +100,8 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
   const group = new Group();
   const slide = new Group();
   group.add(slide);
+  /** The part of the pistol that the next pieces belong to. */
+  let part = "";
   const add = (parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial, x = 0, y = 0, z = 0) => {
     if (!geometry.getAttribute("color")) {
       const count = geometry.getAttribute("position").count;
@@ -107,6 +109,7 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
     }
     const mesh = new Mesh(geometry, material);
     mesh.position.set(x, y, z);
+    mesh.name = part;
     mesh.castShadow = mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
@@ -125,6 +128,7 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
     [-0.5 - inset, 8, 3],
     [-0.5 - inset, -8.5, 1.5],
   ];
+  part = "core";
   add(slide, plate(outline(0), 11.4, 2.6, [], 1.2), steel);
   const grooves = [
     ...Array.from({ length: 8 }, (_, i) => slot(-175 + i * 4.3, -5.5, 9.5, 2, 2.6)),
@@ -141,12 +145,15 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
     [-2, 6, 3],
     [-2, -7.8, 1.5],
   ];
+  part = "plate";
   for (const z of [12, -12]) add(slide, plate(side, 1.4, 0.45, grooves, 1.6), steel, 0, 0, z);
+  part = "sights";
   add(slide, plate([[-174, 14, 0.5], [-172, 20.5, 0.8], [-165, 20.5, 0.8], [-162, 14, 0.5]], 8.5, 0.8, [], 1), dark);
   add(slide, plate([[-13, 14, 0.4], [-11.5, 19.5, 0.6], [-7.5, 19.5, 0.6], [-6, 14, 0.4]], 2, 0.5, [], 1), dark);
   add(slide, plate([[-111, 1.5, 0.5], [-111, 6.5, 0.5], [-122, 6, 1], [-122, 2, 1]], 13.6, 0.4, [], 1), steel);
 
   // --- Barrel: stays put while the slide moves, so the chamber shows for a moment.
+  part = "barrel";
   add(group, plate([[-108, -6, 1], [-108, 13, 1.5], [-78, 13, 1.5], [-78, -6, 1]], 9.4, 2, [], 0.2), bright);
   const tube = new CylinderGeometry(7, 7, 79, 48, 1, true).rotateZ(Math.PI / 2);
   add(group, tube, bright, -38);
@@ -155,6 +162,7 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
   add(group, crown, dark, -4.6);
 
   // --- Frame, trigger guard and grip.
+  part = "frame";
   const guard = trace(new Path(), [
     [-73, -24, 4],
     [-76, -43, 7],
@@ -205,6 +213,7 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
     [-170, -42, 10],
     [-171, -21, 5],
   ];
+  part = "grip";
   add(group, plate(grip, 14.4, 5, [], 0.3), polymer);
   const ribs = Array.from({ length: 11 }, (_, i) => {
     const y = -52 - i * 5.3;
@@ -223,10 +232,13 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
     [-177, -80, 14],
     [-166, -46, 5],
   ];
+  part = "panel";
   for (const z of [14.3, -14.3]) add(group, plate(panel, 1.1, 0.4, ribs, 0.25), polymer, 0, 0, z);
+  part = "base";
   add(group, plate([[-124, -116, 1], [-122, -125, 3], [-188, -125, 3], [-188, -116, 1]], 14, 2, [], 0.4), polymer);
 
   // --- Small parts.
+  part = "small";
   add(
     group,
     plate([[-91, -20, 1], [-90, -30, 6], [-93, -42, 1.5], [-97, -42, 1.5], [-96, -31, 6], [-99, -20, 1]], 3.4, 1, [], 0.6),
@@ -240,6 +252,7 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
   }
 
   // --- Laser module on the rail. The beam starts at its lens.
+  part = "laser";
   add(group, plate([[-19, -20.4, 1], [-17, -35, 3], [-52, -36, 3], [-57, -26, 3], [-55, -20.4, 1]], 9.5, 2.4, [], 0.7), dark);
   add(group, new CylinderGeometry(4.4, 4.4, 5, 32).rotateZ(Math.PI / 2), steel, -16.5, -28);
   add(group, new CylinderGeometry(3, 3, 19.6, 24).rotateX(Math.PI / 2), steel, -44, -28.4);
@@ -250,9 +263,11 @@ export function createPistol(brass: BrassMaterials, environment: Texture) {
     laserOrigin: [-14, -28] as const,
     /** Where casings come out. */
     port: [-93, 8, 12] as const,
+    /** How far the slide goes back. */
+    travel: 40,
     /** 0 = closed, 1 = fully back. */
     set recoil(value: number) {
-      slide.position.x = -40 * value;
+      slide.position.x = -this.travel * value;
     },
     dispose() {
       group.traverse((child) => child instanceof Mesh && child.geometry.dispose());

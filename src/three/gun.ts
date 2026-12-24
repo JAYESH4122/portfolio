@@ -71,6 +71,7 @@ export function createGun(brass: BrassMaterials, steel: Texture) {
 
   return {
     group,
+    pistol,
     laserFrom: new Vector3(-pistol.laserOrigin[0], pistol.laserOrigin[1], 0),
     /** `since` = seconds since the shot. Only the flash and the kick play in real time. */
     update(t: number, since: number, time: number) {
