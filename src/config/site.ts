@@ -13,7 +13,7 @@ export type HeroIntro = "current" | "turn";
  * "current" – the approved version (hero-v1-approved): the photo leaves, the pistol comes in.
  * "turn"    – Jayesh turns, aims and fires. Lives in src/intro.
  */
-export const HERO_INTRO: HeroIntro = "current";
+export const HERO_INTRO: HeroIntro = "turn";
 
 export const site = {
   name: "Jayesh PJ",

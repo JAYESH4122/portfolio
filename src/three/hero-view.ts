@@ -35,6 +35,33 @@ const RINGS: { letter: number; open: readonly [number, number] }[] = [
 ];
 const CLOSE = [0.8, 0.9] as const;
 
+/** What another opening may move. It is asked before the shot; after its hand-off nothing of it is left. */
+export type IntroKit = {
+  hero: HTMLElement;
+  photo: HTMLImageElement;
+  scene: Scene;
+  paper: Mesh<PlaneGeometry, ShadowMaterial>;
+  cast: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  figure: Awaited<ReturnType<typeof createFigure>>;
+  gun: ReturnType<typeof createGun> | null;
+  laser: ReturnType<typeof createLaser>;
+  flyer: Group;
+  mode: StoryMode;
+};
+export type IntroSet = {
+  phone: boolean; width: number; height: number; box: DOMRect; distance: number; unit: number; calibre: number;
+  letters: Letter[]; path: ReturnType<typeof createFlightPath>;
+};
+export type Intro = {
+  /** After everything has been measured. */
+  place(set: IntroSet): void;
+  choose(t: number): void;
+  solid(t: number): number | null;
+  camera(t: number, approved: number[]): number[];
+  update(now: { t: number; time: number; kick: number; view: WindowCamera; line: { y: number; z: number }; face: number }): void;
+  dispose(): void;
+};
+
 const image = (url: string) => new TextureLoader().loadAsync(url);
 
 /**
@@ -47,6 +74,7 @@ export async function createHeroView(
   renderer: WebGLRenderer,
   story: ReturnType<typeof createHeroStory>,
   mode: StoryMode,
+  createIntro?: (kit: IntroKit) => Intro,
 ): Promise<View> {
   const { state } = story;
   const find = <T extends HTMLElement>(selector: string, root: ParentNode = hero) => root.querySelector<T>(selector)!;
@@ -175,6 +203,8 @@ export async function createHeroView(
     };
   };
   let set = build();
+  const intro = createIntro?.({ hero, photo, scene, paper, cast, figure, gun, laser, flyer, mode });
+  intro?.place(set);
   await renderer.compileAsync(scene, camera);
   await renderer.compileAsync(set.headline.scene, pageCamera);
 
@@ -236,6 +266,7 @@ export async function createHeroView(
       if (size) {
         set.dispose();
         set = build();
+        intro?.place(set);
         stale = true;
       }
       size = next;
@@ -279,7 +310,8 @@ export async function createHeroView(
       // Until the first scroll the headline is the real text; the letters then start as its exact copy.
       const act = t > 0.004 ? "3d" : "page";
       if (hero.dataset.act !== act) hero.dataset.act = act;
-      const solid = ramp(t, ...TIME.solid);
+      intro?.choose(t);
+      const solid = intro?.solid(t) ?? ramp(t, ...TIME.solid);
 
       // --- Camera: the path, plus slow breathing and the pointer.
       eased.x = damp(eased.x, pointer.x, 2.6, delta);
@@ -291,7 +323,7 @@ export async function createHeroView(
       const sway = Math.sin(time * 0.37) * wake;
       const kick = gun ? gun.update(t, since, time) : 0;
       const jolt = Math.exp(-sinceHit * 8) * Math.sin(sinceHit * 18);
-      const pose = path.camera(t);
+      const pose = intro ? intro.camera(t, path.camera(t)) : path.camera(t);
       camera.look(
         eased.x * 90 * life + sway * 26 + kick * 20,
         eased.y * 42 * life + breath * 16 - kick * 12 + jolt * 8,
@@ -370,6 +402,8 @@ export async function createHeroView(
       letters.forEach((letter, i) => (letter.mesh.visible = act === "3d" && (i !== FIRST_P || !broken.group.visible)));
       stamp.group.visible = act === "3d";
 
+      intro?.update({ t, time, kick, view: camera, line, face });
+
       // --- Shadows are drawn where the camera looks, as sharp as its distance allows.
       const focus = camera.position.distanceTo(target.set(pose[3], pose[4], pose[5]));
       const spread = Math.max(150 * unit, focus * 0.72 * Math.max(1, width / height / 1.75));
@@ -422,6 +456,7 @@ export async function createHeroView(
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();
+      intro?.dispose();
       figure.dispose();
       gun?.dispose();
       laser.dispose();
