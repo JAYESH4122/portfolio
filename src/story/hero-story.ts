@@ -1,10 +1,11 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { EXTRA, SLOW } from "./pace";
 
 /**
  * Story time runs from 0 to 1 over `--screens` screens of scrolling. The hero is
  * pinned until `--pin`; from there it scrolls away and About rises. Both
- * variables live in globals.css.
+ * variables live in globals.css; "snap" moves the pin in Hero.tsx.
  */
 export const TIME = {
   /** The letters gain thickness. */
@@ -48,12 +49,14 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
         scrollTrigger: {
           trigger: track,
           start: () => `top top+=${parseFloat(getComputedStyle(hero).top)}`,
-          end: () => `+=${((track.offsetHeight - hero.offsetHeight) / pin()) * TIME.end}`,
+          end: () => `+=${((track.offsetHeight - hero.offsetHeight) / pin()) * (TIME.end + EXTRA)}`,
           scrub: 0.5,
           invalidateOnRefresh: true,
         },
       })
-      .to(state, { now: TIME.end, duration: TIME.end }, 0)
+      .fromTo(state, { now: 0 }, { now: SLOW.from, duration: SLOW.from }, 0)
+      .fromTo(state, { now: SLOW.from }, { now: SLOW.to, duration: SLOW.to - SLOW.from + EXTRA, immediateRender: false })
+      .fromTo(state, { now: SLOW.to }, { now: TIME.end, duration: TIME.end - SLOW.to, immediateRender: false })
       .to(hero.querySelector(".scroll-cue"), { autoAlpha: 0, duration: 0.05 }, 0.01);
     gsap.fromTo(state, { scroll: 0 }, {
       scroll: () => ScrollTrigger.maxScroll(window),

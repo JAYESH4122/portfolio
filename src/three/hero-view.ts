@@ -4,6 +4,7 @@ import {
 } from "three";
 import type { StoryMode } from "@/config/site";
 import { TIME, type createHeroStory } from "@/story/hero-story";
+import { EXTRA } from "@/story/pace";
 import { moveAnchors } from "@/story/anchors";
 import { contentScroll, createPagePath, type PagePath } from "@/story/page-path";
 import { createSmoke } from "./air";
@@ -47,11 +48,13 @@ export type IntroKit = {
   gun: ReturnType<typeof createGun> | null;
   laser: ReturnType<typeof createLaser>;
   flyer: Group;
+  /** The bullet; in clean mode the red dot. */
+  body: Mesh;
   mode: StoryMode;
 };
 export type IntroSet = {
   phone: boolean; width: number; height: number; box: DOMRect; distance: number; unit: number; depth: number; calibre: number;
-  letters: Letter[]; dotInk: ReturnType<typeof createInk>; stamp: ReturnType<typeof paintStamp>; path: ReturnType<typeof createFlightPath>;
+  letters: Letter[]; dotInk: ReturnType<typeof createInk>; texts: Mesh<PlaneGeometry, MeshBasicMaterial>[]; stamp: ReturnType<typeof paintStamp>; path: ReturnType<typeof createFlightPath>;
   /** Height of the photo and of the black border, in page pixels. */
   photoHeight: number; border: number;
 };
@@ -215,7 +218,7 @@ export async function createHeroView(
     };
   };
   let set = build();
-  const intro = createIntro?.({ hero, photo, scene, paper, cast, figure, gun, laser, flyer, mode });
+  const intro = createIntro?.({ hero, photo, scene, paper, cast, figure, gun, laser, flyer, body, mode });
   intro?.place(set);
   await renderer.compileAsync(scene, camera);
   await renderer.compileAsync(set.headline.scene, pageCamera);
@@ -238,7 +241,7 @@ export async function createHeroView(
     page = null;
     if (!state.playing) return;
     const pin = parseFloat(getComputedStyle(track).getPropertyValue("--pin"));
-    page = createPagePath(set.beside, (track.offsetHeight - hero.offsetHeight) / pin, set.bulletLength * (gun ? 1 : 0.4));
+    page = createPagePath(set.beside, (track.offsetHeight - hero.offsetHeight) / pin, set.bulletLength * (gun ? 1 : 0.4), EXTRA);
     if (page.anchors.about > 0) restoreAnchors = moveAnchors(hold, page.anchors);
     if (arrived) story.refresh();
     // A link from another page has jumped before the markers were in place.

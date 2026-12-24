@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, TextureLoader, Vector2 } from "three";
+import { Color, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, TextureLoader, Vector2, type BufferGeometry } from "three";
 import { lathe, type Corner } from "./lathe";
 
 export type BrassMaterials = Awaited<ReturnType<typeof loadBrass>>;
@@ -151,4 +151,19 @@ export function createCoin({ coin }: BrassMaterials, detail = 1) {
     },
   });
   return new Mesh(geometry, coin);
+}
+
+/** Dips the tip of a bullet in red lacquer: the full stop it was made from. Works on any shift along its axis. */
+export function dipTip(geometry: BufferGeometry, base: Color) {
+  geometry.computeBoundingBox();
+  const end = geometry.boundingBox!.max.y;
+  const position = geometry.getAttribute("position");
+  const color = geometry.getAttribute("color");
+  // Vertex colours are multiplied with the brass, so the brass is taken out of the red.
+  const red = new Color("#d9241f");
+  const dip = [red.r / base.r, red.g / base.g, red.b / base.b];
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) > end - 1.02) color.setXYZ(i, dip[0], dip[1], dip[2]);
+  }
+  color.needsUpdate = true;
 }

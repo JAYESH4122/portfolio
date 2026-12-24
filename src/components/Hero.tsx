@@ -1,13 +1,20 @@
+import type { CSSProperties } from "react";
 import { site, STORY_MODE } from "@/config/site";
+import { EXTRA } from "@/story/pace";
 import { HeroScene } from "./HeroScene";
 import { Arrow, Crosshair } from "./Icons";
 import { Portrait } from "./Portrait";
 import { Stamp } from "./Stamp";
 
+/** The share of the story in which the hero is pinned (globals.css), and the hold before the shot. */
+const PIN = 0.8;
+const AIM = 0.35;
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
 export function Hero() {
   const aiming = STORY_MODE === "shot";
   return (
-    <div className="hero-track">
+    <div className="hero-track" style={{ "--pin": round(PIN + EXTRA), "--aim": round(AIM + EXTRA) } as CSSProperties}>
       <section className="hero" id="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <p className="label">01 / Hero — Standby</p>

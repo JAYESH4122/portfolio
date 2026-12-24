@@ -70,7 +70,7 @@ export function contentScroll() {
  * The bullet's way through About, Work and Contact, taken from where the real
  * elements are. All page effects are worked out from how far it has come.
  */
-export function createPagePath(start: Point, storyLength: number, bulletLength: number) {
+export function createPagePath(start: Point, storyLength: number, bulletLength: number, storyExtra = 0) {
   const all = <T extends Element = HTMLElement>(selector: string) => [...document.querySelectorAll<T & HTMLElement>(selector)];
   const [hold] = all(".hold");
   const [about] = all(".about");
@@ -95,6 +95,7 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
     written.forEach((names, element) => Object.keys(names).forEach((name) => (element as HTMLElement).style.removeProperty(name)));
     written.clear();
     delete block.dataset.away;
+    delete stop.dataset.landed;
   };
   clear();
 
@@ -203,7 +204,7 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
     const content = y - share * view;
     return content <= from ? content : content + extra;
   };
-  const marks: { distance: number; scroll: number; y: number }[] = [{ distance: 0, scroll: storyLength * (wide ? 0.937 : 0.955), y: start[1] }];
+  const marks: { distance: number; scroll: number; y: number }[] = [{ distance: 0, scroll: storyLength * ((wide ? 0.937 : 0.955) + storyExtra), y: start[1] }];
   const mark = (point: Point, scroll: number) => {
     const distance = route.find(point, marks[marks.length - 1].distance);
     marks.push({ distance, scroll, y: point[1] });
@@ -212,23 +213,22 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
   const during = (share: number) => from + extra * share;
   const draw = wide
     ? [
-        [mark([one.left, one.bottom], from - view * 0.15), mark([one.left, one.top], from + extra * 0.03)],
-        [mark([two.left, two.top], during(0.1)), mark([two.left, two.bottom], during(0.21))],
+        [mark([one.left, one.bottom], from - view * 0.15), mark([one.left, one.top], from + extra * 0.12)],
+        [mark([two.left, two.top], during(0.3)), mark([two.left, two.bottom], during(0.56))],
       ]
     : [
         [mark([one.left, one.top], seen(one.top, 0.62)), mark([one.left, one.bottom], seen(one.bottom, 0.72))],
         [mark([two.left, two.bottom], seen(two.bottom, 0.64)), mark([two.left, two.top], seen(two.top, 0.2))],
       ];
-  const rule = wide ? [mark([two.left - 60, bottom], during(0.26)), mark([margin + 60, bottom], during(0.4))] : null;
+  const rule = wide ? [mark([two.left - 60, bottom], during(0.68)), mark([margin + 60, bottom], during(0.96))] : null;
   const passes = new Map<HTMLElement, number>();
-  const middle = new Map(stops.map(({ card }) => [card, box(card).x]));
   if (rule) about.style.setProperty("--from", `${two.left}px`);
-  rows.forEach((row, r) => {
+  rows.forEach((row) => {
     const forwards = Math.abs(route.at(marks[marks.length - 1].distance)[0] - row[0].point[0]) <= Math.abs(route.at(marks[marks.length - 1].distance)[0] - row[row.length - 1].point[0]);
     const items = forwards ? row : [...row].reverse();
     items.forEach((item, i) => {
       const share = items.length > 1 ? i / (items.length - 1) : 0;
-      const scroll = wide && r === 0 ? during(0.52 + 0.32 * share) : seen(item.point[1], (wide ? 0.72 : 0.56) - 0.16 * share);
+      const scroll = seen(item.point[1], (wide ? 0.66 : 0.56) - (wide ? 0.24 : 0.16) * share);
       passes.set(item.card, mark(item.point, scroll));
     });
   });
@@ -261,7 +261,7 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
     holes: cards.map((card) => ({ distance: passes.get(card)! })),
     dot,
     /** Where to jump for a finished About, and for Work at the top of the window. */
-    anchors: { about: extra * 0.4, work: extra + box(document.querySelector(".work")!).top - box(about).top },
+    anchors: { about: extra * 0.97, work: extra + box(document.querySelector(".work")!).top - box(about).top },
     distance: (scroll: number) => flight(scroll)[0],
     /** Puts the page in the state that belongs to a distance. */
     update(distance: number) {
@@ -276,8 +276,8 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
       // The section line grows both ways from where the bullet meets it.
       if (rule) write(about, "--draw", Math.min(1, Math.max(0, (nose - rule[0] + 60) / two.left)));
       for (const [card, pass] of passes) {
-        // The first row rises when the bullet passes above it; the others just ahead of it.
-        const above = rule && rows[0].some((item) => item.card === card) ? rule[0] + two.left - 480 - middle.get(card)! : pass - (wide ? 560 : 330);
+        // Every card rises just ahead of the bullet.
+        const above = pass - (wide ? 620 : 330);
         write(card, "--in", settle(nose, above, above + 480));
         const since = (nose - pass) / 300;
         if (card === closing) {
@@ -289,6 +289,10 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
       }
       const landed = distance >= route.length - 0.5;
       write(stop, "--in", landed ? 1 : 0);
+      if (landed !== "landed" in stop.dataset) {
+        if (landed) stop.dataset.landed = "";
+        else delete stop.dataset.landed;
+      }
       // The red block follows once the full stop is there and the block can be seen.
       const away = !landed || block.getBoundingClientRect().top > view * 0.9;
       if (away !== "away" in block.dataset) {

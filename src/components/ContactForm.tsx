@@ -67,7 +67,7 @@ export function ContactForm() {
         <input name="website" tabIndex={-1} autoComplete="off" />
       </label>
       <div className="form-end">
-        <button type="submit" className="text-link" aria-disabled={pending}>
+        <button type="submit" className="send" aria-disabled={pending}>
           {pending ? "Sending…" : <>Send message <Arrow /></>}
         </button>
         <p className="form-note" role="status">

@@ -1,4 +1,5 @@
 import type { StaticImageData } from "next/image";
+import type { ArtName } from "@/components/ProjectArt";
 import alphaConsultancy from "../../public/images/projects/alpha-consultancy.webp";
 import myLearningBrain from "../../public/images/projects/my-learning-brain.webp";
 
@@ -7,13 +8,15 @@ export type Project = {
   slug: string;
   title: string;
   summary: string;
+  /** The drawing on its card, from ProjectArt.tsx. */
+  art: ArtName;
   /** One or two short paragraphs for the project page. */
   about?: string[];
   tech: string[];
   /** What you did. The page leaves this out while it is missing. */
   role?: string;
   links?: { label: string; href: string }[];
-  /** Without one, the page shows a grey placeholder. */
+  /** Without one, the page shows the drawing. */
   screenshot?: { image: StaticImageData; alt: string };
 };
 
@@ -23,6 +26,7 @@ export const projects: Project[] = [
     slug: "wear-wine",
     title: "Wear Wine",
     summary: "Online clothing store.",
+    art: "shirt",
     about: ["A clothing store with cart, wishlist, accounts and order tracking. Products, sizes, colours and pages are managed in Payload CMS."],
     tech: ["Next.js", "Payload CMS", "TypeScript", "GSAP"],
     links: [{ label: "Code on GitHub", href: "https://github.com/JAYESH4122/Wear-Wine-Ecommerce" }],
@@ -31,6 +35,7 @@ export const projects: Project[] = [
     slug: "job-radar",
     title: "Job Radar",
     summary: "Finds and scores freelance jobs with AI.",
+    art: "radar",
     about: [
       "A bot that runs every day on GitHub Actions. It collects public freelance listings, scores each one with Gemini and sends the best matches to Telegram with a draft proposal.",
       "It never bids on its own. A person reads, edits and sends every proposal.",
@@ -42,6 +47,7 @@ export const projects: Project[] = [
     slug: "my-learning-brain",
     title: "My Learning Brain",
     summary: "Personal memory assistant.",
+    art: "notes",
     about: ["Save short notes from work and study, then ask about them later. It answers from what you have stored and shows which topics need another look."],
     tech: ["Next.js", "Gemini", "Supabase"],
     links: [{ label: "Code on GitHub", href: "https://github.com/JAYESH4122/my-learning-brain" }],
@@ -51,6 +57,7 @@ export const projects: Project[] = [
     slug: "alpha-consultancy",
     title: "Alpha Consultancy",
     summary: "Privacy-first anonymous hiring app.",
+    art: "people",
     about: ["A recruitment app for employees, employers and an admin team. Both sides stay anonymous until screening, consent and an approved interview are in place."],
     tech: ["Next.js", "TypeScript"],
     links: [{ label: "Code on GitHub", href: "https://github.com/JAYESH4122/alpha-consultancy" }],

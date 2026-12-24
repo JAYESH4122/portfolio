@@ -1,4 +1,5 @@
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, Vector3, type MeshStandardMaterial } from "three";
+import { dipTip } from "@/three/brass";
 import { createHeroView, type Intro, type IntroKit, type IntroSet } from "@/three/hero-view";
 import { LINE } from "@/three/flight-path";
 import { ramp } from "@/three/motion";
@@ -26,11 +27,12 @@ const BREECH = 109;
 const DOT = 9.6;
 
 /** I turn to my name and snap my fingers. Once I am gone the name builds the pistol, and its full stop is the bullet. */
-function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, flyer }: IntroKit, frames: Frames, phoneFrames: boolean): Intro {
+function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, flyer, body }: IntroKit, frames: Frames, phoneFrames: boolean): Intro {
   const person = createSnapFigure(frames, paper.material);
   const ripple = createRipple();
   const assembly = gun && createAssembly(gun, phoneFrames);
   const dot = createRedDot(laser.red);
+  if (gun) dipTip(body.geometry, (body.material as MeshStandardMaterial).color);
   scene.add(person.mesh, dot.mesh, ...(assembly ? [assembly.group] : []));
 
   let set: IntroSet;
@@ -117,6 +119,9 @@ function createSnapIntro({ hero, photo, scene, paper, cast, figure, gun, laser, 
       person.shadow = here ? ramp(t, SNAP.start, 0.1) * (1 - ramp(t, 0.192, 0.218)) : 0;
       if (assembly) assembly.group.visible = false;
       dot.mesh.visible = false;
+      // On a phone the pieces come down across the lines below the headline, so those step aside.
+      const aside = active && set.phone && gun ? ramp(t, 0.2, 0.224) * (1 - ramp(t, 0.319, 0.33)) : 0;
+      set.texts.forEach(({ material }, i) => (material.opacity = i ? 1 - aside : 1));
       if (!active) return;
       // The full stop has gone to be the bullet, and does not come back.
       const [leaves, lands] = gun ? SNAP.dot : SNAP.dotAlone;

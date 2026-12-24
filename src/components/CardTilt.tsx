@@ -1,11 +1,11 @@
 "use client";
 
-import type { CSSProperties, PointerEvent, ReactNode } from "react";
+import type { PointerEvent, ReactNode } from "react";
 
 const LIMIT = 7;
 
 /** The grid of cards. Under a mouse each card leans a few degrees towards the pointer. */
-export function CardTilt({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+export function CardTilt({ children }: { children: ReactNode }) {
   const lean = (event: PointerEvent<HTMLUListElement>) => {
     if (event.pointerType !== "mouse") return;
     const over = (event.target as Element).closest<HTMLElement>(".card");
@@ -20,5 +20,5 @@ export function CardTilt({ children, style }: { children: ReactNode; style?: CSS
       card.style.setProperty("--lean-y", (((event.clientX - box.left) / box.width - 0.5) * 2 * LIMIT).toFixed(2));
     }
   };
-  return <ul className="cards" style={style} onPointerMove={lean} onPointerLeave={lean}>{children}</ul>;
+  return <ul className="cards" onPointerMove={lean} onPointerLeave={lean}>{children}</ul>;
 }

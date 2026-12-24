@@ -10,7 +10,7 @@ export default function WorkPage() {
       <section className="work work-page">
         <p className="label">All work</p>
         <div className="work-head"><h1>Projects</h1></div>
-        <ProjectGrid summaries />
+        <ProjectGrid />
       </section>
     </main>
   );

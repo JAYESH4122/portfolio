@@ -19,7 +19,7 @@ export const viewport: Viewport = { themeColor: "#ECE7DD" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${anton.variable} ${inter.variable} ${mono.variable}`}>
-      <body>
+      <body id="top">
         <a className="skip-link" href="#main">Skip to content</a>
         <Header />
         {children}
