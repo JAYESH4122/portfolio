@@ -33,23 +33,33 @@ export async function createFigure(image: HTMLImageElement, cameraDistance: numb
       depth: { value: depth },
       relief: { value: 0 },
       cameraDistance: { value: cameraDistance },
+      stand: { value: 0 },
+      blur: { value: 0 },
       centre: { value: new Vector2() },
       size: { value: new Vector2(1, 1) },
     },
     vertexShader: `
-      uniform sampler2D depth; uniform float relief; uniform float cameraDistance;
+      uniform sampler2D depth; uniform float relief; uniform float cameraDistance; uniform float stand;
       uniform vec2 centre; uniform vec2 size;
       varying vec2 vUv;
       void main() {
         vUv = uv;
         // Flat at the bottom edge, where the figure meets the black border.
-        float z = texture2D( depth, uv ).r * relief * smoothstep( 0.0, 0.22, uv.y );
+        float z = texture2D( depth, uv ).r * relief * smoothstep( 0.0, 0.22, uv.y ) + stand;
         vec2 page = centre + position.xy * size + modelMatrix[ 3 ].xy;
         gl_Position = projectionMatrix * viewMatrix * vec4( page * ( cameraDistance - z ) / cameraDistance, z, 1.0 );
       }`,
     fragmentShader: `
-      uniform sampler2D map; varying vec2 vUv;
-      void main() { gl_FragColor = texture2D( map, vUv, -0.8 ); }`,
+      uniform sampler2D map; uniform float blur; varying vec2 vUv;
+      void main() {
+        if ( blur == 0.0 ) { gl_FragColor = texture2D( map, vUv, -0.8 ); return; }
+        vec4 sum = vec4( 0.0 );
+        for ( int i = 0; i < 40; i ++ ) {
+          float r = sqrt( ( float( i ) + 0.5 ) / 40.0 ); float a = float( i ) * 2.39996;
+          sum += texture2D( map, vUv + blur * r * vec2( cos( a ) * 1.5, sin( a ) ), 1.0 );
+        }
+        gl_FragColor = sum / 40.0;
+      }`,
     transparent: true,
     premultipliedAlpha: true,
     depthWrite: false,
@@ -62,6 +72,14 @@ export async function createFigure(image: HTMLImageElement, cameraDistance: numb
     mesh,
     set relief(value: number) {
       material.uniforms.relief.value = value;
+    },
+    /** How far in front of the page the whole figure stands. From the resting camera it looks the same at any distance. */
+    set stand(value: number) {
+      material.uniforms.stand.value = value;
+    },
+    /** Lens blur, as a share of the photo's height. */
+    set blur(value: number) {
+      material.uniforms.blur.value = value;
     },
     /** Lines the relief up with the <img> and returns its height. */
     place(view: DOMRectReadOnly) {
