@@ -9,7 +9,6 @@ export function Hero() {
   return (
     <div className="hero-track">
       <section className="hero" id="hero" aria-labelledby="hero-title">
-        <div className="hero-grid" aria-hidden="true" />
         <div className="hero-copy">
           <p className="label">01 / Hero — <span data-phase>Standby</span></p>
           <div className="hero-title">

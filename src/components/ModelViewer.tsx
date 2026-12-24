@@ -29,7 +29,7 @@ export function ModelViewer() {
       if (cancelled) return;
       const element = root.current!;
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const stage = new Stage(canvas.current!, () => (element.dataset.scene = "ready"), () => setFailed(true));
+      const stage = new Stage(canvas.current!, element, () => (element.dataset.scene = "ready"), () => setFailed(true));
       dispose = () => stage.dispose();
       const brass = await loadBrass();
       if (cancelled) return;

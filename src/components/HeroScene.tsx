@@ -24,6 +24,7 @@ export function HeroScene() {
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const stage = new Stage(
         canvas,
+        track,
         () => (hero.dataset.scene = "ready"),
         () => standDown(),
       );
@@ -32,7 +33,7 @@ export function HeroScene() {
         story.dispose();
         stage.dispose();
       };
-      const view = await createHeroView(hero, stage.renderer, story.state, STORY_MODE, still);
+      const view = await createHeroView(hero, canvas, stage.renderer, story.state, STORY_MODE, still);
       if (cancelled) return view.dispose();
       stage.add(view);
     };

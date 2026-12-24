@@ -22,8 +22,8 @@ export class Stage {
   private observer: IntersectionObserver;
   private onScreen = true;
 
-  /** Throws when WebGL is not available, so callers can keep the plain HTML version. */
-  constructor(private canvas: HTMLCanvasElement, private onFirstFrame: () => void, private onLost: () => void) {
+  /** Draws while `watch` is on screen. Throws when WebGL is not available, so callers can keep the plain HTML version. */
+  constructor(private canvas: HTMLCanvasElement, watch: Element, private onFirstFrame: () => void, private onLost: () => void) {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -33,9 +33,14 @@ export class Stage {
     canvas.addEventListener("webglcontextlost", this.lost);
     this.observer = new IntersectionObserver(([entry]) => {
       this.onScreen = entry.isIntersecting;
+      // A fixed canvas must not leave its last picture over the rest of the page.
+      if (!this.onScreen) {
+        this.renderer.setScissorTest(false);
+        this.renderer.clear();
+      }
       this.wake();
     });
-    this.observer.observe(canvas);
+    this.observer.observe(watch);
     document.addEventListener("visibilitychange", this.wake);
   }
 

@@ -44,7 +44,7 @@ export async function createFigure(image: HTMLImageElement, cameraDistance: numb
         vUv = uv;
         // Flat at the bottom edge, where the figure meets the black border.
         float z = texture2D( depth, uv ).r * relief * smoothstep( 0.0, 0.22, uv.y );
-        vec2 page = centre + position.xy * size;
+        vec2 page = centre + position.xy * size + modelMatrix[ 3 ].xy;
         gl_Position = projectionMatrix * viewMatrix * vec4( page * ( cameraDistance - z ) / cameraDistance, z, 1.0 );
       }`,
     fragmentShader: `
@@ -64,7 +64,7 @@ export async function createFigure(image: HTMLImageElement, cameraDistance: numb
       material.uniforms.relief.value = value;
     },
     /** Lines the relief up with the <img> and returns its height. */
-    place(view: DOMRect) {
+    place(view: DOMRectReadOnly) {
       // Browsers snap images to whole device pixels, so do the same to stay sharp and aligned.
       const snap = (value: number) => Math.round(value * window.devicePixelRatio) / window.devicePixelRatio;
       const rect = image.getBoundingClientRect();
