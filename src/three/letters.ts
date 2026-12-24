@@ -1,5 +1,7 @@
-import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShapePath, type Shape } from "three";
+import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Mesh, ShapePath, type Material, type Shape } from "three";
 import font from "./anton.json";
+import { random } from "./motion";
+import { smoothEdges } from "./smooth-edges";
 
 type Glyph = { w: number; d: string };
 const glyphs = font.glyphs as Record<string, Glyph>;
@@ -46,7 +48,7 @@ export function letterFit(box: LetterBox, fontSize: number) {
 }
 
 /** Solid letter, centred on its ink so it can turn in place. The front face is at z = 0, the body goes back. */
-export function createLetter(box: LetterBox, fontSize: number, depth: number, material: MeshStandardMaterial) {
+export function createLetter(box: LetterBox, fontSize: number, depth: number, material: Material) {
   const { sx, sy, baseline } = letterFit(box, fontSize);
   const shapes = glyphShapes(box.char, sx, sy);
   const bevel = Math.min(1.1, depth * 0.1);
@@ -58,7 +60,8 @@ export function createLetter(box: LetterBox, fontSize: number, depth: number, ma
     bevelSegments: 3,
     curveSegments: 18,
   });
-  geometry.translate(0, 0, -depth + bevel - bevel);
+  geometry.translate(0, 0, -depth);
+  smoothEdges(geometry, 0.5);
   geometry.computeBoundingBox();
   const b = geometry.boundingBox!;
   const centre = [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2];
@@ -77,14 +80,12 @@ export function createLetter(box: LetterBox, fontSize: number, depth: number, ma
   };
 }
 
+export type Letter = ReturnType<typeof createLetter>;
+
 type Point = [number, number];
 
-function random(seed: number) {
-  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-}
-
 /** Cuts a letter into clean pieces, smallest near `hit` (relative to the letter's centre). */
-export function shatter(letter: ReturnType<typeof createLetter>, depth: number, hit: Point, count: number) {
+export function shatter(letter: Letter, depth: number, hit: Point, count: number) {
   const rand = random(77);
   const { width: w, height: h } = letter;
   const sites: Point[] = Array.from({ length: count }, (_, i) => {
@@ -170,6 +171,7 @@ export function shatter(letter: ReturnType<typeof createLetter>, depth: number, 
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+    geometry.setAttribute("uv", new Float32BufferAttribute(position.flatMap((_, k) => (k % 3 ? [] : [position[k] + position[k + 2], position[k + 1]])), 2));
     geometry.computeVertexNormals();
     pieces.push({ geometry, x: cx, y: cy, size: Math.sqrt(area) });
   });

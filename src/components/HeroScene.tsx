@@ -8,6 +8,8 @@ export function HeroScene() {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    // Reduced motion keeps the still hero: a flying camera has no calm version. globals.css drops the pin.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const canvas = ref.current!;
     const hero = canvas.parentElement!;
     const track = hero.parentElement!;
@@ -21,19 +23,18 @@ export function HeroScene() {
         import("@/story/hero-story"),
       ]);
       if (cancelled) return;
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const stage = new Stage(
         canvas,
         track,
         () => (hero.dataset.scene = "ready"),
         () => standDown(),
       );
-      const story = createHeroStory(track, hero, STORY_MODE, still);
+      const story = createHeroStory(track, hero);
       dispose = () => {
         story.dispose();
         stage.dispose();
       };
-      const view = await createHeroView(hero, canvas, stage.renderer, story.state, STORY_MODE, still);
+      const view = await createHeroView(hero, canvas, stage.renderer, story.state, STORY_MODE);
       if (cancelled) return view.dispose();
       stage.add(view);
     };

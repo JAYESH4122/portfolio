@@ -181,16 +181,16 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 
 /* The hero stays on screen while its track scrolls past: story length x screens. */
 .hero-track {
-  --screens: 2.8;
-  --pin: 0.9;
+  --screens: 3.4;
+  --pin: 0.8;
   position: relative;
   z-index: 1;
   height: calc(100svh - var(--header) + var(--screens) * var(--pin) * 100svh);
 }
 .hero-track[data-story="off"] { height: auto; }
 @media (max-height: 500px) { .hero-track { height: auto; } }
-@media (prefers-reduced-motion: reduce) { .hero-track { --pin: 0.5; } }
-#aim { position: absolute; top: calc(var(--screens) * 38svh); }
+@media (prefers-reduced-motion: reduce) { .hero-track { height: auto; } }
+#aim { position: absolute; top: calc(var(--screens) * 32svh); }
 
 .hero {
   --t: min(calc((100vw - 2 * var(--gutter)) / 424), calc(100svh / 760));
@@ -217,13 +217,8 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .tagline [aria-hidden] { font-size: 1.35em; line-height: 0; vertical-align: -0.06em; }
 .role { font-family: var(--mono); font-size: 14px; text-transform: uppercase; }
 
-.hero-title h1, .hero-stamp, .tagline, .role {
-  opacity: var(--copy, 1);
-  translate: calc(var(--px, 0px) - var(--slide, 0) * 100vw) var(--py, 0px);
-}
-.portrait-shadow { translate: var(--px, 0px) var(--py, 0px); }
-.hero-panel { position: absolute; z-index: 3; inset: 0; visibility: hidden; background: var(--ink); }
-.hero:is([data-act="two"], [data-act="three"]) .portrait { visibility: hidden; }
+/* The canvas shows an exact copy from the first scroll on. Transparent, not hidden, so screen readers keep the text. */
+.hero[data-act="3d"] .hero-copy { opacity: 0; }
 
 /* The box hugs the photo, so the shadow and the 3D relief can line up with it. */
 .portrait {
@@ -242,19 +237,16 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   transform: translateX(-10%);
 }
 /* Fixed, so the bullet can leave the hero and lead on to the next section. */
-.hero-canvas { position: fixed; z-index: 1; top: var(--header); left: 0; width: 100%; height: calc(100lvh - var(--header)); pointer-events: none; }
-.hero[data-act="three"] .hero-canvas { z-index: 4; }
+.hero-canvas { position: fixed; z-index: 4; top: var(--header); left: 0; width: 100%; height: calc(100lvh - var(--header)); pointer-events: none; }
 @media (max-height: 500px), (prefers-reduced-motion: reduce) {
   .hero-canvas { position: absolute; top: 0; height: 100%; }
 }
-.hero[data-scene="ready"] .portrait img { opacity: 0; }
+.hero[data-scene="ready"] :is(.portrait img, .portrait-shadow) { opacity: 0; }
 
-.scroll-cue { position: absolute; z-index: 2; right: var(--gutter); bottom: 34px; display: grid; justify-items: end; gap: 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
+.scroll-cue { position: absolute; z-index: 5; right: var(--gutter); bottom: 34px; display: grid; justify-items: end; gap: 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
 .scroll-cue > span { display: inline-flex; align-items: center; }
 .crosshair { width: 30px; height: 30px; }
-/* Not quite opaque on purpose. Chromium skips the part of the canvas behind an opaque box, but crops
-   the top instead of the bottom because WebGL pictures are stored upside down. */
-.hero-border { position: relative; z-index: 2; flex: none; height: 20px; background: var(--ink); opacity: 0.999; }
+.hero-border { position: relative; z-index: 2; flex: none; height: 20px; background: var(--ink); }
 
 /* ---------- About and skills ---------- */
 
@@ -321,7 +313,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .nav { position: absolute; left: 48%; display: flex; gap: calc(20 * var(--u)); }
   .nav a, .menu-button { font-size: clamp(12px, 9.2 * var(--h), 18px); }
 
-  .hero-track { --screens: 4; }
+  .hero-track { --screens: 4.4; }
   .hero { --t: var(--h); display: block; height: calc(100svh - var(--header)); min-height: 0; }
   .hero-copy { padding-top: calc(26 * var(--h)); }
   .hero .label { font-size: clamp(11px, 9.4 * var(--h), 18px); }

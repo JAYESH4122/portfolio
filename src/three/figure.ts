@@ -46,7 +46,7 @@ export async function createFigure(image: HTMLImageElement, cameraDistance: numb
         vUv = uv;
         // Flat at the bottom edge, where the figure meets the black border.
         float z = texture2D( depth, uv ).r * relief * smoothstep( 0.0, 0.22, uv.y ) + stand;
-        vec2 page = centre + position.xy * size + modelMatrix[ 3 ].xy;
+        vec2 page = centre + position.xy * size;
         gl_Position = projectionMatrix * viewMatrix * vec4( page * ( cameraDistance - z ) / cameraDistance, z, 1.0 );
       }`,
     fragmentShader: `
@@ -72,6 +72,9 @@ export async function createFigure(image: HTMLImageElement, cameraDistance: numb
     mesh,
     set relief(value: number) {
       material.uniforms.relief.value = value;
+    },
+    set distance(value: number) {
+      material.uniforms.cameraDistance.value = value;
     },
     /** How far in front of the page the whole figure stands. From the resting camera it looks the same at any distance. */
     set stand(value: number) {

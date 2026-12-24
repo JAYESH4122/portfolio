@@ -10,7 +10,7 @@ export function Hero() {
     <div className="hero-track">
       <section className="hero" id="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <p className="label">01 / Hero — <span data-phase>Standby</span></p>
+          <p className="label">01 / Hero — Standby</p>
           <div className="hero-title">
             <h1 id="hero-title">
               <span>Jayesh <span aria-hidden="true">/</span> PJ </span>
@@ -27,7 +27,6 @@ export function Hero() {
           {aiming && <Crosshair />}
           <span>{aiming ? "Scroll to aim" : "Scroll down"} <Arrow down /></span>
         </a>
-        <div className="hero-panel" aria-hidden="true" />
         <div className="hero-border" aria-hidden="true" />
       </section>
       <div id="aim" />
