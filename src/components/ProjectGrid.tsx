@@ -25,7 +25,7 @@ export function ProjectGrid({ summaries = false }: { summaries?: boolean }) {
         <li key={project.slug} className="card">
           <Hole />
           {summaries && <p className="card-summary">{project.summary}</p>}
-          <h3>{project.title}</h3>
+          <h3><Link href={`/work/${project.slug}`}>{project.title}</Link></h3>
           <p className="card-tech">{project.tech.join(", ")}</p>
         </li>
       ))}
