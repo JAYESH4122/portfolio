@@ -44,6 +44,11 @@ const REACH = { left: -132, top: -38 };
 const CLOSER = 1.05;
 /** On a phone he also steps down while the camera leaves him, in screens. */
 const SINK = 0.3;
+/**
+ * Moments that together show every part once. They are drawn out of sight while the page is at
+ * rest, so no part costs a long frame when it first appears.
+ */
+const PREPARE = [0.3, 0.45, 0.72, 0.95, 1.18, 1.34, TIME.shot, TIME.shot + 0.05, 1.75, TIME.pin - 0.04, 2.15, 2.45, 2.8];
 /** In millimetres from the muzzle: where the dot lands in the open chamber, and the edge of the slide that pushes it in. */
 const CHAMBER = { x: 128, y: 8.4 };
 const BREECH = 109;
@@ -353,7 +358,23 @@ export async function createHeroView(
     if (!gun) dotInk.solid = 1 - ramp(p, 0.5, 1);
   };
 
-  return {
+  let prepared = 0;
+  let calm = 0;
+  let restful = false;
+  /** One part per call, on every second frame, once nothing has happened for a moment. */
+  const prepare = (now: number) => {
+    if (prepared >= PREPARE.length || now < calm) return false;
+    calm = now + 1;
+    if (!(restful = !restful)) return false;
+    state.now = state.wave = PREPARE[prepared++];
+    view.render(renderer, 0, 0);
+    state.now = state.wave = 0;
+    before = 0;
+    since = sinceHit = 100;
+    return true;
+  };
+
+  const view: View = {
     element: canvas,
     resize({ width, height }) {
       const next = `${width}x${height}x${hero.offsetHeight}`;
@@ -368,7 +389,7 @@ export async function createHeroView(
       cast = seen = "";
     },
     render(_renderer, time, delta) {
-      const t = state.now;
+      const { now: t, wave } = state;
       if (stale) measurePage();
       // The canvas stays put when the hero is let go, so its picture is lifted along with it.
       const top = canvas.getBoundingClientRect().top;
@@ -450,7 +471,7 @@ export async function createHeroView(
       const flight = bullet(t);
       const flying = t > TIME.shot;
       letters.forEach((letter, i) => {
-        const s = (t - set.answers[i]) / 0.12;
+        const s = (wave - set.answers[i]) / 0.12;
         const answer = s > 0 && s < 1.2 ? Math.sin(s * 15) * Math.exp(-s * 3.6) * (1 - ramp(s, 0.8, 1.2)) : 0;
         const near = flying && t < TIME.pin ? Math.exp(-(((flight - letter.x) / (0.3 * tall)) ** 2)) * Math.sin(t * 210 + i) : 0;
         letter.mesh.position.set(letter.x, letter.y, answer * 0.02 * tall);
@@ -460,7 +481,7 @@ export async function createHeroView(
       });
       const [leaves] = gun ? TIME.dot : TIME.dotAlone;
       if (t >= leaves) letters[FULL_STOP].mesh.visible = false;
-      set.role.material.opacity = 1 - ramp(t, TIME.field[0] - 0.02, TIME.field[0] + 0.08);
+      set.role.material.opacity = 1 - ramp(wave, TIME.field[0] - 0.02, TIME.field[0] + 0.08);
       set.role.visible = act === "3d" && set.role.material.opacity > 0;
 
       // --- The pistol: never while he is there.
@@ -528,7 +549,7 @@ export async function createHeroView(
       if (edge > 0) {
         renderer.setScissor(0, height - edge, width, edge);
         renderer.render(scene, camera);
-        const s = (t - TIME.ripple[0]) / (TIME.ripple[1] - TIME.ripple[0]);
+        const s = (wave - TIME.ripple[0]) / (TIME.ripple[1] - TIME.ripple[0]);
         // The ripple becomes visible just outside the hand and fades at the first letter.
         if (s > 0 && s < 1) ripple.draw(renderer, camera, set.range * s, ramp(s, 0.02, 0.1) * (1 - ramp(s, 0.72, 1)));
         // He comes last, so the ripple never runs over his face or hand.
@@ -571,7 +592,11 @@ export async function createHeroView(
       if (t >= TIME.end) return !stale && moment() === last;
       // The photos wait on the graphics card before they are needed.
       const uploaded = t < TIME.gone && frames.upload(renderer);
+      if (t > 0 || uploaded || !calm) calm = now + 500;
+      // The real picture is drawn over it right away.
+      else if (!stale && prepare(now)) return false;
       const snapping = pose.step(t, seconds);
+      state.snapped = pose.open;
       if (t < TIME.turn[1]) {
         eased.x = damp(eased.x, pointer.x, 2.6, seconds);
         eased.y = damp(eased.y, pointer.y, 2.6, seconds);
@@ -581,7 +606,7 @@ export async function createHeroView(
       // While he raises his hand, a new photo is the only change there is.
       const quiet = t > TIME.solid[1] && t < TIME.field[0] - 0.02;
       const place = quiet ? set.path.pose(t).map((value) => value.toFixed(2)) : `${t} ${window.scrollY}`;
-      const next = `${place} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size}`;
+      const next = `${place} ${state.wave} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size}`;
       const same = !stale && !alive && next === seen;
       seen = next;
       return same;
@@ -602,4 +627,5 @@ export async function createHeroView(
       [brass.bullet, brass.casing, brass.coin, warm, neutral, key].forEach((item) => item.dispose());
     },
   };
+  return view;
 }

@@ -1,10 +1,7 @@
 /**
- * Story time is counted in screens of scrolling. `--pace` in globals.css is how many
- * screens one unit really takes: 1 on wide screens, less on phones. The hero is
- * pinned until TIME.pin; from there it scrolls away and About rises.
- *
- * Up to the snap there is less to see than after it, so that part takes less
- * scrolling: `--units` in globals.css is TIME.pin without what is saved there.
+ * The moments of the story. They say what happens in which order and how the parts
+ * overlap; how much scrolling each part takes is set below, for phones on its own.
+ * The hero is pinned until TIME.pin; from there it scrolls away and About rises.
  */
 export const TIME = {
   /** He turns to his name, raises his hand, holds, and snaps. */
@@ -46,12 +43,72 @@ export const TIME = {
   end: 3.25,
 } as const;
 
+/** Screens of scrolling, and the moment that belongs to them. In between it runs evenly. */
+type Beats = readonly (readonly [screens: number, moment: number])[];
+const WIDE: Beats = [[0, 0], [0.312, TIME.snap], [1.922, TIME.pin], [1.922 + TIME.end - TIME.pin, TIME.end]];
+const PHONE: Beats = [
+  [0, 0],
+  // He stands still.
+  [0.15, TIME.turn[0]],
+  // His hand rises.
+  [0.5, TIME.snap],
+  // The snap, and the finished pose.
+  [0.85, TIME.field[0]],
+  // The red field becomes the full stop, and he leaves.
+  [1.1, TIME.gone],
+  // The pistol is built.
+  [1.55, TIME.load[0]],
+  // It turns and aims.
+  [1.85, TIME.shot],
+  // The shot, and the flight through the name.
+  [2.3, TIME.pin],
+  [3.3, TIME.end],
+];
+
+/**
+ * Phones: one swipe covers a whole screen in a blink. The page always follows the
+ * thumb, but the story never runs through these parts in less than this many
+ * seconds, down and up. Then it catches up.
+ */
+const LEAST = [
+  { from: 0, to: 0.15, down: 0.1, up: 0.05 },
+  { from: 0.15, to: 0.5, down: 0.38, up: 0.3 },
+  { from: 0.5, to: 0.85, down: 0.76, up: 0.26 },
+  { from: 0.85, to: 1.1, down: 0.5, up: 0.35 },
+];
+/** Elsewhere: screens per second while it catches up, and how fast it gets there. */
+const FASTEST = 4;
+const GAIN = 9;
+/** This far below the hero there is nothing left to catch up with. */
+const PAST = 0.5;
+/** Scrolling up, the story waits here until his fingers are back. */
+const FINGERS = 0.472;
+/**
+ * The ripple belongs to the snap, so on phones it runs by itself too: it starts as the fingers
+ * meet and has crossed the name before the red field moves. `from` and `back` = screens where it
+ * starts and where it is taken back, `wait` = seconds until the fingers meet, `speed` = moments
+ * per second, `length` = until the last letter is calm again.
+ */
+const WAVE = { from: 0.5, back: 0.48, wait: 0.17, speed: 0.32, length: 0.3 };
+
+const read = (beats: Beats, value: number, from: 0 | 1) => {
+  const to = 1 - from;
+  let i = 1;
+  while (i < beats.length - 1 && beats[i][from] < value) i++;
+  const [a, b] = [beats[i - 1], beats[i]];
+  return a[to] + ((b[to] - a[to]) * (value - a[from])) / (b[from] - a[from]);
+};
+
 export type StoryState = {
   now: number;
+  /** The moment for the ripple and what it stirs. */
+  wave: number;
   /** The scroll position, following the real one softly. */
   scroll: number;
   /** False on screens where the page is shown without the story. */
   playing: boolean;
+  /** Set by the view while the snap is not fully taken back. */
+  snapped: boolean;
 };
 
 /**
@@ -60,30 +117,63 @@ export type StoryState = {
  * the steps out of a mouse wheel, and touch, which is smooth already, gets less of it.
  */
 export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
-  const state: StoryState = { now: 0, scroll: 0, playing: false };
+  const state: StoryState = { now: 0, wave: 0, scroll: 0, playing: false, snapped: false };
   const cue = hero.querySelector<HTMLElement>(".scroll-cue")!;
   // Very short screens get the still hero: globals.css drops the pin at the same height.
   const tall = window.matchMedia("(min-height: 501px)");
+  const wide = window.matchMedia("(min-width: 900px)");
   const touch = window.matchMedia("(pointer: coarse)");
-  let [unit, lead, top] = [1, 1, 0];
+  let beats = WIDE;
+  let [screen, top] = [1, 0];
   let last = 0;
+  /** Phones: where the story is, in screens, how fast it moves, and how much it is catching up, 0 to 1. */
+  let at = -1;
+  let speed = 0;
+  let late = 0;
+  /** Phones: seconds the ripple has been running, and whether it should be. */
+  let rippled = 0;
+  let rippling = false;
 
   const measure = () => {
-    const units = parseFloat(getComputedStyle(track).getPropertyValue("--units"));
-    unit = (track.offsetHeight - hero.offsetHeight) / units;
-    lead = 1 - (TIME.pin - units) / TIME.snap;
+    beats = wide.matches ? WIDE : PHONE;
+    screen = (track.offsetHeight - hero.offsetHeight) / read(beats, TIME.pin, 1);
     top = track.getBoundingClientRect().top + window.scrollY;
     state.playing = tall.matches;
-    if (!state.playing) state.now = 0;
+    if (!state.playing) state.now = state.wave = 0;
   };
   /** Scroll position of a moment. */
-  const scrollOf = (t: number) => top + unit * (t < TIME.snap ? t * lead : t - TIME.snap * (1 - lead));
-  const timeOf = (scroll: number) => {
-    const s = Math.max(0, (scroll - top) / unit);
-    return Math.min(TIME.end, s < TIME.snap * lead ? s / lead : s + TIME.snap * (1 - lead));
-  };
+  const scrollOf = (t: number) => top + screen * read(beats, t, 1);
+  const timeOf = (screens: number) => Math.min(TIME.end, read(beats, Math.max(0, screens), 0));
   measure();
   window.addEventListener("resize", measure);
+
+  /** Moves the story towards the scroll position `goal`, both in screens. */
+  const follow = (goal: number, seconds: number) => {
+    const pinned = read(beats, TIME.pin, 1);
+    if (at < 0 || (goal > pinned + PAST && at < pinned)) {
+      at = goal;
+      speed = late = 0;
+      return;
+    }
+    const step = 0.004;
+    for (let left = seconds; left > 0; left -= step) {
+      const h = Math.min(step, left);
+      const gap = goal - at;
+      if (Math.abs(gap) < 0.0005) {
+        at = goal;
+        speed = late = 0;
+        return;
+      }
+      const down = gap > 0;
+      const part = LEAST.find(({ from, to }) => (down ? at >= from && at < to : at > from && at <= to));
+      const most = part ? (part.to - part.from) / (down ? part.down : part.up) : FASTEST;
+      const wanted = Math.abs(gap) / (0.03 + 0.09 * late);
+      late = wanted > most ? 1 : Math.max(0, late - h / 0.5);
+      speed = Math.min(wanted, most, late ? Math.max(speed, 0) + GAIN * h : Infinity);
+      at += (down ? 1 : -1) * Math.min(speed * h, Math.abs(gap));
+      if (!down && state.snapped && goal < FINGERS && at < FINGERS) at = FINGERS;
+    }
+  };
 
   return {
     state,
@@ -91,14 +181,28 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
     /** Once per frame. `time` in milliseconds. */
     step(time: number) {
       const passed = Math.min(100, time - last);
+      const real = Math.min(250, time - last);
       if (passed <= 0) return;
       last = time;
       if (!state.playing) return;
-      const follow = 1 - Math.exp(-passed / (touch.matches ? 30 : 75));
       const goal = window.scrollY;
-      const scroll = state.scroll + (goal - state.scroll) * follow;
+      const scroll = state.scroll + (goal - state.scroll) * (1 - Math.exp(-passed / (touch.matches ? 30 : 75)));
       state.scroll = Math.abs(goal - scroll) < 0.4 ? goal : scroll;
-      state.now = timeOf(state.scroll);
+      if (beats === PHONE) {
+        follow(Math.max(0, (goal - top) / screen), real / 1000);
+        state.now = timeOf(at);
+        if (at >= WAVE.from) rippling = true;
+        else if (at < WAVE.back) rippling = false;
+        const whole = WAVE.wait + WAVE.length / WAVE.speed;
+        // Coming from far below there is no ripple to be seen.
+        if (at > 1.2) rippled = whole;
+        else rippled = Math.min(whole, Math.max(0, rippled + (real / 1000) * (rippling ? 1 : -3)));
+        const wave = TIME.ripple[0] + Math.max(0, rippled - WAVE.wait) * WAVE.speed;
+        state.wave = rippled ? wave : Math.min(state.now, TIME.ripple[0]);
+      } else {
+        at = -1;
+        state.now = state.wave = timeOf((state.scroll - top) / screen);
+      }
       const seen = Math.min(1, Math.max(0, 1 - (state.now - 0.01) / 0.08));
       cue.style.opacity = seen === 1 ? "" : String(seen);
       cue.style.visibility = seen ? "" : "hidden";
@@ -108,7 +212,7 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
     dispose() {
       window.removeEventListener("resize", measure);
       cue.style.opacity = cue.style.visibility = "";
-      Object.assign(state, { now: 0, scroll: 0, playing: false });
+      Object.assign(state, { now: 0, wave: 0, scroll: 0, playing: false });
     },
   };
 }

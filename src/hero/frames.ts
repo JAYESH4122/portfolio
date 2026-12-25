@@ -19,17 +19,17 @@ export const SETS = {
     fingers: { x: 30, y: 241 },
     turn: [1, 21] as Part | null,
     raise: [22, 35] as Part,
-    wind: [36, 39] as Part,
+    wind: [36, 39] as Part | null,
     snap: [40, 47] as Part,
   },
   phone: {
-    count: 22,
+    count: 36,
     area: { left: -124, right: 716, top: -24, bottom: 974 } as Area,
     fingers: { x: -30, y: 212 },
     turn: null as Part | null,
-    raise: [1, 15] as Part,
-    wind: [16, 17] as Part,
-    snap: [18, 22] as Part,
+    raise: [1, 27] as Part,
+    wind: null as Part | null,
+    snap: [28, 36] as Part,
   },
 };
 export type PhotoSet = (typeof SETS)["desktop"];

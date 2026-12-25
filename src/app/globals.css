@@ -190,16 +190,14 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 /*
   My name, what I do, me, and one red field: the full stop, enlarged. Phones have
   the name on top and the field below; wide screens have them side by side.
-  The hero stays on screen while its track scrolls past. `--pace` = screens of
-  scrolling per unit of story time, --units = how many the hero is pinned for
-  (hero-story.ts explains both).
+  The hero stays on screen while its track scrolls past. --pinned = for how many
+  screens; hero-story.ts has the same number and says what happens in them.
 */
 .hero-track {
-  --pace: 0.8;
-  --units: 1.805;
+  --pinned: 2.3;
   position: relative;
   z-index: 1;
-  height: calc((1 + var(--units) * var(--pace)) * 100svh);
+  height: calc((1 + var(--pinned)) * 100svh);
 }
 .hero-track[data-story="off"] { height: auto; }
 
@@ -408,7 +406,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   body > .header .menu-button { display: none; }
   .nav a { font-size: clamp(15px, 9.6 * var(--h), 19px); }
 
-  .hero-track { --pace: 1; --units: 1.922; }
+  .hero-track { --pinned: 1.922; }
   .hero { --photo: min(88.6svh, 56vw); --field: 60vw; }
   .hero-field { inset: 0 0 0 var(--field); --from-x: 0; --from-y: 1; transform-origin: 100% 50%; }
   .portrait { bottom: 0; left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }

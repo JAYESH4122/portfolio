@@ -32,7 +32,17 @@ CLIPS = {
     ),
     "phone": dict(
         clip="front",
-        frames=[26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 42, 46, 52, 53, 54, 55, 56, 58],
+        # Every frame from the hand leaving the pocket until the snap has settled. From 60 on the other hand moves.
+        frames=list(range(24, 60)),
+        # Light skin is as bright as the background here: only gaps the model saw too are opened.
+        certain=0.8,
+        # Spots checked by eye: frames, box in the video (left, top, right, bottom), and what it is.
+        spots=[
+            ((43, 53), (612, 286, 642, 310), "his"),  # the nail of the little finger
+            ((57, 59), (955, 622, 1002, 668), "his"),  # light on the other cuff
+            ((24, 24), (674, 518, 690, 540), "cloth"),  # a fleck where the arm is about to leave the body
+            ((35, 35), (583, 438, 600, 480), "background"),  # between the moving hand and the sleeve
+        ],
         area=dict(left=-124, right=716, top=-24, bottom=974),
         steady=True,
     ),
@@ -54,7 +64,7 @@ still = np.array(Image.open(portrait).convert("LA")).astype(float)
 page = (still[..., 0] * still[..., 1] / 255 + GREY * (1 - still[..., 1] / 255)).astype(np.uint8)
 
 
-def cut(frame, mask):
+def cut(frame, mask, certain=0.9, marks=()):
     """Tone and alpha of one video frame."""
     tone = frame.astype(float)
     # Video compression leaves square blocks of pure black in dark cloth. Level them with what is around, and smooth only there.
@@ -73,17 +83,30 @@ def cut(frame, mask):
     gaps = np.zeros(tone.shape, bool)
     for i, where in enumerate(nd.find_objects(spots), 1):
         patch = spots[where] == i
+        among = cloth[where][patch].mean()
+        # In the middle of dark cloth even a speck of grey is a gap.
+        if certain < 0.9 and among > 0.7:
+            gaps[where] |= patch
+            continue
         if patch.sum() < 7 or (np.abs(calm[where] - GREY) < 5)[patch].sum() < 5:
             continue
         sure = alpha[where][patch].mean()
         # A bright spot on him, such as the tip of the nose, is small and the model is certain of it.
         if sure > 0.96 and patch.sum() < 60:
             continue
-        among = cloth[where][patch].mean()
         enclosed = not outside[where][patch].any()
-        if among > 0.55 or (enclosed and sure < 0.9):
+        if among > 0.55 or (enclosed and sure < certain):
             gaps[where] |= patch
     alpha *= 1 - np.clip(cv2.GaussianBlur(nd.binary_dilation(gaps).astype(np.float32), (0, 0), 0.8) * 1.35, 0, 1)
+    for (left, top, right, bottom), what in marks:
+        box = np.s_[top:bottom, left:right]
+        if what == "his":
+            alpha[box] = np.where(mask[top:bottom, left - LEFT : right - LEFT] > 40, 1, alpha[box])
+        elif what == "cloth":
+            tone[box] = np.minimum(tone[box], 14)
+            alpha[box] = 1
+        else:
+            alpha[box] *= np.clip((205 - calm[box]) / 25, 0, 1)
     # On the edge of dark cloth the grey itself tells how much of it is seen.
     dark = nd.minimum_filter(np.where(alpha > 0.97, calm, 255), 7)
     exact = np.clip((GREY - 3 - tone) / np.maximum(GREY - 3 - dark, 1), 0, 1)
@@ -138,7 +161,8 @@ for name, clip in CLIPS.items():
             points.append(move @ c - c[:2])
         points = nd.gaussian_filter1d(np.array(points), 1.2, axis=0, mode="nearest")
     for n, i in enumerate(clip["frames"]):
-        tone, alpha = cut(read(i), cv2.imread(str(work / (clip["clip"] + "-mask") / f"{i:03d}.png"), 0))
+        marks = [(box, what) for (a, b), box, what in clip.get("spots", []) if a <= i <= b]
+        tone, alpha = cut(read(i), cv2.imread(str(work / (clip["clip"] + "-mask") / f"{i:03d}.png"), 0), clip.get("certain", 0.9), marks)
         move = base.copy()
         if clip["steady"]:
             move[:, 2] += base[:, :2] @ points[n]
