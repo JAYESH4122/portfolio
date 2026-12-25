@@ -292,7 +292,8 @@ export async function createHeroView(
     if (page.anchors.work > 0) restoreAnchors = moveAnchors(hold, page.anchors);
     if (arrived) story.refresh();
     // A link from another page has jumped before the markers were in place.
-    else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+    // (The projects do that by themselves, see RipStage.tsx.)
+    else if (window.location.hash && !window.location.hash.startsWith("#work")) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
     arrived = true;
   };
 

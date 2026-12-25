@@ -2,7 +2,7 @@ import type { ComponentType, SVGProps } from "react";
 import { FaAws, FaJava } from "react-icons/fa";
 import {
   SiDocker, SiExpress, SiFramer, SiGit, SiGithub, SiGo, SiGooglegemini, SiGreensock, SiJavascript, SiMongodb, SiMui, SiNextdotjs, SiNodedotjs,
-  SiPayloadcms, SiPostgresql, SiPrisma, SiPython, SiReact, SiRemix, SiSupabase, SiTailwindcss, SiThreedotjs, SiTypescript, SiVercel, SiVite, SiVitest,
+  SiPayloadcms, SiPostgresql, SiPrisma, SiPython, SiReact, SiRemix, SiSupabase, SiTailwindcss, SiTelegram, SiThreedotjs, SiTypescript, SiVercel, SiVite, SiVitest,
 } from "react-icons/si";
 
 export type Skill = { name: string; Logo: ComponentType<SVGProps<SVGSVGElement>> };
@@ -52,3 +52,11 @@ export const skillGroups: [SkillGroup, SkillGroup] = [
     ],
   },
 ];
+
+/** The logo of something a project was built with, by its name there: "Payload CMS" finds "Payload". */
+export function logoOf(name: string) {
+  if (name === "Telegram") return SiTelegram;
+  // The longest name counts: "GitHub Actions" is GitHub, not Git.
+  const found = skillGroups.flatMap(({ skills }) => skills).filter((skill) => name.startsWith(skill.name));
+  return found.sort((a, b) => b.name.length - a.name.length)[0]?.Logo;
+}

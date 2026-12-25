@@ -24,7 +24,7 @@ export function Drawer({ count, children }: { count: number; children: ReactNode
     const drawer = ref.current!;
     const track = drawer.closest<HTMLElement>(".rip-track")!;
     const cards = [...drawer.children];
-    let [at, frame, last] = [0, 0, 0];
+    let [at, frame, last] = [-1, 0, 0];
     const step = (now: number) => {
       frame = 0;
       if (!isHeld(track)) return;
@@ -32,7 +32,7 @@ export function Drawer({ count, children }: { count: number; children: ReactNode
       const goal = picked.current ?? settled(browsed(held / extra) * (count - 1));
       const passed = Math.min(50, now - last || 16);
       last = now;
-      at += (goal - at) * (1 - Math.exp(-passed / 110));
+      at = at < 0 ? goal : at + (goal - at) * (1 - Math.exp(-passed / 110));
       if (Math.abs(goal - at) < 0.002) at = goal;
       drawer.style.setProperty("--a", at.toFixed(4));
       cards.forEach((card, i) => card.classList.toggle("is-front", i === Math.round(at)));
@@ -52,11 +52,17 @@ export function Drawer({ count, children }: { count: number; children: ReactNode
     };
   }, [count]);
 
-  const pick = (event: PointerEvent<HTMLUListElement> | FocusEvent<HTMLUListElement>) => {
-    if ("pointerType" in event ? event.pointerType !== "mouse" : !event.target.matches(":focus-visible")) return;
-    const i = [...event.currentTarget.children].indexOf((event.target as Element).closest(".panel")!);
+  const pick = (target: EventTarget, list: Element) => {
+    const i = [...list.children].indexOf((target as Element).closest(".panel")!);
     if (i >= 0) picked.current = i;
     wake.current();
+  };
+  // Only a mouse that really moves: one that merely rests here must not change which folder a visitor came back to.
+  const point = (event: PointerEvent<HTMLUListElement>) => {
+    if (event.pointerType === "mouse" && (event.movementX || event.movementY)) pick(event.target, event.currentTarget);
+  };
+  const focus = (event: FocusEvent<HTMLUListElement>) => {
+    if (event.target.matches(":focus-visible")) pick(event.target, event.currentTarget);
   };
   const drop = () => {
     picked.current = null;
@@ -64,7 +70,7 @@ export function Drawer({ count, children }: { count: number; children: ReactNode
   };
 
   return (
-    <ul ref={ref} className="panels" style={{ "--n": count } as CSSProperties} onPointerOver={pick} onPointerLeave={drop} onFocus={pick} onBlur={drop}>
+    <ul ref={ref} className="panels" style={{ "--n": count } as CSSProperties} onPointerMove={point} onPointerLeave={drop} onFocus={focus} onBlur={drop}>
       {children}
     </ul>
   );

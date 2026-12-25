@@ -5,6 +5,8 @@
  * No three.js in here, so the sheet also opens when there is no 3D.
  */
 
+import { rough } from "./torn";
+
 /** Screens of scrolling: the bullet comes in, it leaves again, the cards behind the sheet come to the front one by one, and all of it. */
 export const RIP = { enter: 0.08, exit: 0.5, browse: [0.86, 1.6], screens: 1.7 } as const;
 /** How far behind the bullet the sheet is completely gone, in widths of the window. */
@@ -43,12 +45,6 @@ export const tipAt = (now: number, width: number) => ((now - RIP.enter) / (RIP.e
 
 /** How far the cards have been gone through, 0 to 1, at a share of the hold. */
 export const browsed = (share: number) => clamp((share * RIP.screens - RIP.browse[0]) / (RIP.browse[1] - RIP.browse[0]));
-
-/** Uneven, and the same on every visit. */
-const rough = (i: number) => {
-  const value = Math.sin(i * 127.1) * 43758.5453;
-  return value - Math.floor(value);
-};
 
 /** Cuts the sheet for the current size of the window. */
 export function cutSheet(track: HTMLElement): Rip {
@@ -150,11 +146,12 @@ export function mendSheet(track: HTMLElement) {
   stage.querySelectorAll<HTMLElement>(".panel").forEach((panel) => panel.style.removeProperty("--in"));
 }
 
-/** Scroll position at which all projects lie open. */
-export function openScroll(track: HTMLElement) {
+/** Scroll position at which all projects lie open. `card` = which one is in front, from 0, the first, to 1, the last. */
+export function openScroll(track: HTMLElement, card = 0) {
   const outer = track.closest<HTMLElement>(".hold");
   const inner = outer?.firstElementChild as HTMLElement | undefined;
   // About may still be held in view above: that way has to be scrolled, too.
   const ahead = outer && inner ? outer.offsetHeight - inner.offsetHeight - (inner.getBoundingClientRect().top - outer.getBoundingClientRect().top) : 0;
-  return track.getBoundingClientRect().top + window.scrollY + ahead + (ripHold(track).extra * OPENED) / RIP.screens;
+  const share = card ? RIP.browse[0] + (RIP.browse[1] - RIP.browse[0]) * card : OPENED;
+  return track.getBoundingClientRect().top + window.scrollY + ahead + (ripHold(track).extra * share) / RIP.screens;
 }

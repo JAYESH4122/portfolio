@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ViewTransition, type CSSProperties } from "react";
 import { projects, type Project } from "@/data/projects";
 import { Drawer } from "./Drawer";
-import { Arrow } from "./Icons";
 import { ProjectArt } from "./ProjectArt";
 
 /** What there is to see of a project: a screenshot, or a drawing where there is no screen. */
@@ -12,34 +11,46 @@ export function Preview({ project: { screenshot, art }, sizes, preload }: { proj
   return art && <ProjectArt name={art} />;
 }
 
-/** The preview and the title have names of their own, so on a click they move to their places on the project page. */
-function Panels({ shown }: { shown: Project[] }) {
+/** A name with the red full stop from the hero, which never stands in a line of its own. */
+export function Name({ children }: { children: string }) {
+  const words = children.split(" ");
+  const last = words.pop();
+  return <>{words.map((word) => `${word} `)}<span className="name-end">{last}<span className="stop" aria-hidden="true">.</span></span></>;
+}
+
+/**
+ * A project as a folder: its colour, a tab with its name, and the preview inside. All three
+ * have names of their own, so on a click the folder opens into the project's page.
+ */
+export function Folder({ project, sizes, line = project.summary, heading: Heading = "h3" }: { project: Project; sizes: string; line?: string; heading?: "h2" | "h3" }) {
+  const { slug, title } = project;
   return (
     <>
-      {shown.map((project, i) => (
-        <li key={project.slug} className="panel" style={{ "--k": i } as CSSProperties}>
-          <ViewTransition name={`project-${project.slug}`} share="poster" default="none">
-            <div className="panel-view"><Preview project={project} sizes="(min-width: 900px) 56vw, 92vw" /></div>
-          </ViewTransition>
-          <div className="panel-text">
-            <ViewTransition name={`title-${project.slug}`} share="poster-title" default="none">
-              <h3><Link href={`/work/${project.slug}`}>{project.title}<span className="panel-stop" aria-hidden="true">.</span> <Arrow /></Link></h3>
-            </ViewTransition>
-            <p>{project.summary}</p>
-          </div>
-        </li>
-      ))}
+      <ViewTransition name={`paper-${slug}`} share="paper" default="none"><div className="folder-paper" /></ViewTransition>
+      <div className="folder-tab">
+        <ViewTransition name={`title-${slug}`} share="poster-title" default="none">
+          <Heading><Link href={`/work/${slug}`}><Name>{title}</Name></Link></Heading>
+        </ViewTransition>
+      </div>
+      <p className="folder-line">{line}</p>
+      <ViewTransition name={`project-${slug}`} share="poster" default="none">
+        <div className="folder-view"><Preview project={project} sizes={sizes} /></div>
+      </ViewTransition>
+      <Link href={`/work/${slug}`} className="folder-cover" tabIndex={-1} aria-hidden="true" />
     </>
   );
 }
 
-/** All of them, one beside the other. */
-export function ProjectGrid() {
-  return <ul className="panels"><Panels shown={projects} /></ul>;
-}
-
-/** The first few as cards in a drawer, for the home page. */
+/** The first few as folders in a drawer, for the home page. */
 export function ProjectDrawer({ most }: { most: number }) {
   const shown = projects.slice(0, most);
-  return <Drawer count={shown.length}><Panels shown={shown} /></Drawer>;
+  return (
+    <Drawer count={shown.length}>
+      {shown.map((project, i) => (
+        <li key={project.slug} id={`work-${project.slug}`} className="panel folder" data-tone={project.tone} data-end={i === 0 ? "left" : i === shown.length - 1 ? "right" : undefined} style={{ "--k": i, "--share": i / Math.max(1, shown.length - 1) } as CSSProperties}>
+          <Folder project={project} sizes="(min-width: 900px) 56vw, 92vw" />
+        </li>
+      ))}
+    </Drawer>
+  );
 }

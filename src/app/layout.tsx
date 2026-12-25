@@ -4,6 +4,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { site } from "@/config/site";
 import "./globals.css";
+import "./projects.css";
 
 const anton = Anton({ variable: "--font-anton", weight: "400", subsets: ["latin"] });
 // With the optical size axis, large Inter gets its finer display shapes.
