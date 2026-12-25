@@ -191,13 +191,15 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   My name, what I do, me, and one red field: the full stop, enlarged. Phones have
   the name on top and the field below; wide screens have them side by side.
   The hero stays on screen while its track scrolls past. `--pace` = screens of
-  scrolling per unit of story time (hero-story.ts), which is pinned for 2 units.
+  scrolling per unit of story time, --units = how many the hero is pinned for
+  (hero-story.ts explains both).
 */
 .hero-track {
   --pace: 0.8;
+  --units: 1.805;
   position: relative;
   z-index: 1;
-  height: calc((1 + 2 * var(--pace)) * 100svh);
+  height: calc((1 + var(--units) * var(--pace)) * 100svh);
 }
 .hero-track[data-story="off"] { height: auto; }
 
@@ -213,8 +215,9 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 @media (prefers-reduced-motion: reduce) { .hero-track { height: auto; } }
 
 .hero {
-  --photo: min(62svh, 134vw, 100svh - 288px);
-  --field: 41.5svh;
+  /* He faces the visitor and stays exactly here through the snap: small enough for the raised arm, his cap just above the field. */
+  --photo: min(54svh, 117vw, 100svh - 300px);
+  --field: calc(100svh - 0.873 * var(--photo));
   position: sticky;
   top: 0;
   height: 100svh;
@@ -224,7 +227,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .hero-field { position: absolute; inset: var(--field) 0 0; background: var(--red); }
 
 /* His shadow falls to the lower left, onto the field and the paper. hero-view.ts draws the same one, and lets it follow the cursor. */
-.portrait { position: absolute; bottom: 0; left: calc(50vw - 0.334 * var(--photo)); width: calc(0.6676 * var(--photo)); height: var(--photo); }
+.portrait { position: absolute; bottom: calc(-0.083 * var(--photo)); left: calc(54vw - 0.334 * var(--photo)); width: calc(0.6676 * var(--photo)); height: var(--photo); }
 .portrait img { width: 100%; height: 100%; max-width: none; }
 .hero .portrait img { filter: drop-shadow(calc(-0.0947 * var(--photo)) calc(0.1452 * var(--photo)) calc(0.036 * var(--photo)) rgb(17 17 17 / 0.17)); }
 
@@ -236,7 +239,7 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   line-height: var(--cap);
   white-space: nowrap;
 }
-.hero h1 { --title-stretch: 2; }
+.hero h1 { --title-stretch: 2.2; }
 .name { display: block; transform: scaleY(var(--title-stretch)); transform-origin: 0 0; }
 .name-dot { display: inline-block; color: var(--red); }
 .role { margin-top: 14px; font-size: 17px; font-weight: 500; }
@@ -405,10 +408,10 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   body > .header .menu-button { display: none; }
   .nav a { font-size: clamp(15px, 9.6 * var(--h), 19px); }
 
-  .hero-track { --pace: 1; }
+  .hero-track { --pace: 1; --units: 1.922; }
   .hero { --photo: min(88.6svh, 56vw); --field: 60vw; }
   .hero-field { inset: 0 0 0 var(--field); --from-x: 0; --from-y: 1; transform-origin: 100% 50%; }
-  .portrait { left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }
+  .portrait { bottom: 0; left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }
   .hero-copy { top: 50%; left: var(--gutter); translate: 0 calc(-50% - 3svh); }
   .hero h1 { --title-stretch: 1.6; font-size: min(11.5vw, 21svh); }
   .role { margin-top: 22px; font-size: clamp(16px, 1.32vw, 24px); }

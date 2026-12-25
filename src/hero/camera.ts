@@ -54,8 +54,10 @@ export function createCamera({ phone, width, height, hero, distance, words, pers
     spot.y = words.bottom + (low - words.bottom) * 0.42 + ((PISTOL.low - PISTOL.high) / 2) * mm;
     const y = (words.top + 0.05 * hero + spot.y - PISTOL.low * mm - 0.05 * hero) / 2;
     room = view(centre, y, 0.98, 0.05, 0.02);
-    load = view(fire + 74 * mm, line.y - 34 * mm, 0.72, 0.05, 0.02, -0.1);
-    aim = view(fire + 22 * mm, line.y - 26 * mm, 0.72, 0.13, 0.02, -0.2);
+    load = view(fire + 78 * mm, line.y - 40 * mm, 0.8, 0.05, 0.02, -0.06);
+    // All of the pistol, and the letter it points at.
+    const span = (0.42 * tall + PISTOL.long * mm + fire - words.right) / (0.9 * width);
+    aim = view(fire + (PISTOL.long * mm - 0.42 * tall - (fire - words.right)) / 2, line.y - 34 * mm, span, 0.1, 0.02, -0.1);
   } else {
     // He stands to the right of it, so the camera moves left until he is out.
     const share = Math.max((wide * 1.22) / width, tall / (hero * 0.5));

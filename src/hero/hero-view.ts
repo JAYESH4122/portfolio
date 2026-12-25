@@ -3,7 +3,7 @@ import {
 } from "three";
 import type { StoryMode } from "@/config/site";
 import { moveAnchors } from "@/story/anchors";
-import { TIME, unitOf, type createHeroStory } from "@/story/hero-story";
+import { TIME, type createHeroStory } from "@/story/hero-story";
 import { contentScroll, createPagePath, type PagePath } from "@/story/page-path";
 import { createSmoke } from "@/three/air";
 import { createBullet, dipTip, loadBrass } from "@/three/brass";
@@ -21,12 +21,12 @@ import { createAssembly } from "./assembly";
 import { createBreak, LOOSE } from "./break";
 import { createCamera } from "./camera";
 import { createField } from "./field";
-import { FINGERS, loadFrames, PHOTO } from "./frames";
-import { createPerson } from "./person";
+import { loadFrames, PHOTO } from "./frames";
+import { createPerson, PERSON } from "./person";
 import { createPierce } from "./pierce";
 import { createRedDot } from "./red-dot";
 import { createRipple } from "./ripple";
-import { frameAt } from "./timing";
+import { createPose } from "./timing";
 
 const { clamp, damp, lerp } = MathUtils;
 /** Letter size, in CSS pixels, that the letters' depth was set for. */
@@ -36,11 +36,11 @@ const FULL_STOP = 6;
 const RED = "#c4221e";
 /** How dark shadows are. globals.css has the same number for the still hero. */
 const SHADE = 0.17;
-/** Below this line of the photos there is only filler. It stays under the edge of the hero. */
+/** Where the photos end: this line stays under the edge of the hero. */
 const JACKET_ENDS = 925;
 /** How far his hand reaches to the left in any photo, and the top of his cap. */
 const REACH = { left: -132, top: -38 };
-/** He comes a little closer while he turns. */
+/** On wide screens he comes a little closer while he turns. On phones he stays exactly where he is. */
 const CLOSER = 1.05;
 /** On a phone he also steps down while the camera leaves him, in screens. */
 const SINK = 0.3;
@@ -66,13 +66,13 @@ export async function createHeroView(
   const photo = find<HTMLImageElement>(".portrait img");
   const about = find("#about-title", document);
   const header = find("header", document);
-  const phonePhotos = window.innerWidth < 900;
+  const { set: photos, ...frames } = loadFrames(window.innerWidth < 900 ? "phone" : "desktop");
+  const pose = createPose(photos);
   // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
-  const frames = loadFrames(phonePhotos);
   const paper = new Mesh(new PlaneGeometry(9000, 9000), new ShadowMaterial({ color: "#111111", depthWrite: false }));
   const [brass, person] = await Promise.all([
     loadBrass(),
-    createPerson(photo, frames, paper.material),
+    createPerson(photo, { set: photos, ...frames }, paper.material),
     document.fonts.ready,
     // Nothing is measured while the entrance is still playing.
     Promise.allSettled(hero.getAnimations({ subtree: true }).map((animation) => animation.finished)),
@@ -88,6 +88,7 @@ export async function createHeroView(
   // Things that stay the same at every size.
   const key = createKeyLight(1400, 900);
   key.shadow.radius = 10;
+  key.shadow.blurSamples = 12;
   const fill = new DirectionalLight("#ffffff", 1.5);
   fill.position.set(1, 0.15, 0.55);
   paper.receiveShadow = true;
@@ -95,7 +96,7 @@ export async function createHeroView(
   const field = createField(RED);
   const laser = createLaser();
   const gun = mode === "shot" ? createGun(brass, neutral) : null;
-  const assembly = gun && createAssembly(gun, phonePhotos);
+  const assembly = gun && createAssembly(gun, window.innerWidth < 900);
   const dot = createRedDot(laser.red);
   const ripple = createRipple();
   const flyer = new Group();
@@ -153,9 +154,9 @@ export async function createHeroView(
     const rest = { x, y, size: (snap(rect.bottom) - snap(rect.top)) / PHOTO.height };
     const wall = 0.11 * PHOTO.height * rest.size;
     const size = rest.size * CLOSER;
-    // Wide enough to the right that the raised hand stays in the picture and clear of the name.
-    const clear = phone ? 10 - width / 2 : words.right + 0.03 * width;
-    const turned = {
+    // Far enough to the right that the raised hand stays clear of the name.
+    const clear = words.right + 0.03 * width;
+    const turned = phone ? rest : {
       size,
       x: Math.max(rest.x - 0.02 * PHOTO.width * size, clear - REACH.left * size),
       y: height / 2 - box.height + JACKET_ENDS * size,
@@ -186,7 +187,7 @@ export async function createHeroView(
     const bullet = (t: number) => flight(t)[0];
     const path = createCamera({
       phone, width, height, hero: box.height, distance, words, mm, line, bullet,
-      person: { left: turned.x + REACH.left * size, top: turned.y - REACH.top * size - (phone ? SINK * box.height : 0) },
+      person: { left: turned.x + REACH.left * turned.size, top: turned.y - REACH.top * turned.size - (phone ? SINK * box.height : 0) },
     });
     const pieceInk = ink.clone(0.75, 0.95);
     pieceInk.solid = 1;
@@ -204,10 +205,19 @@ export async function createHeroView(
     paper.position.z = -wall;
     gun?.group.scale.setScalar(mm);
     flyer.scale.setScalar(calibre);
-    key.shadow.mapSize.setScalar(phone ? 1536 : 2048);
+
+    // --- What casts shadows before the hit: the name, and the pistol in both its places. The map is just fine enough for that.
+    const [low, far] = [Math.min(path.spot.y, path.fire.y) - 130 * mm, path.fire.x + 190 * mm];
+    const reach = { x: (words.left + far) / 2, y: (words.top + low) / 2, spread: Math.max(far - words.left, words.top - low) * 0.56 };
+    const map = reach.spread > 420 ? 1024 : 512;
+    if (key.shadow.mapSize.x !== map) {
+      key.shadow.mapSize.setScalar(map);
+      key.shadow.map?.dispose();
+      key.shadow.map = null;
+    }
 
     // --- The ripple: from his fingers over the name. The letters answer from right to left.
-    const fingers = new Vector3(turned.x + FINGERS.x * size, turned.y - FINGERS.y * size, 0);
+    const fingers = new Vector3(turned.x + photos.fingers.x * turned.size, turned.y - photos.fingers.y * turned.size, 0);
     const middle = new Vector3((words.left + words.right) / 2, (words.top + words.bottom) / 2, 0);
     ripple.place(fingers, middle, 0.16 * tall);
     const range = Math.max(...letters.map((l) => Math.hypot(l.x - fingers.x, l.y - fingers.y))) + 0.4 * tall;
@@ -225,7 +235,7 @@ export async function createHeroView(
     const last = about.lastElementChild!.getBoundingClientRect();
     const nav = header.querySelector(".nav")?.getBoundingClientRect();
     return {
-      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, pierce, broken, muzzle, range, answers, headline,
+      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, pierce, broken, muzzle, range, answers, headline, reach,
       stop, heroHeight: box.height,
       nav: nav && nav.width ? page(nav.left, nav.top + nav.height / 2) : null,
       /** Where the bullet passes the finished headline, in document pixels. */
@@ -250,7 +260,6 @@ export async function createHeroView(
   await renderer.compileAsync(set.headline.scene, pageCamera);
 
   // --- The rest of the page: measured again whenever it changes its height.
-  const track = hero.parentElement!;
   const main = hero.closest("main")!;
   const hold = find(".hold", main);
   let page: PagePath | null = null;
@@ -266,7 +275,7 @@ export async function createHeroView(
     restoreAnchors = () => {};
     page = null;
     if (!state.playing) return;
-    page = createPagePath(set.beside, unitOf(track, hero) * (TIME.page + 0.04), set.bulletLength * (gun ? 1 : 0.4));
+    page = createPagePath(set.beside, story.scrollOf(TIME.page + 0.04), set.bulletLength * (gun ? 1 : 0.4));
     if (page.anchors.about > 0) restoreAnchors = moveAnchors(hold, page.anchors);
     if (arrived) story.refresh();
     // A link from another page has jumped before the markers were in place.
@@ -277,6 +286,10 @@ export async function createHeroView(
   // The cursor carries the light: at rest, his shadow answers it. Nothing else moves.
   const pointer = { x: 0, y: 0 };
   const eased = { x: 0, y: 0 };
+  /** What the shadows were last drawn for. They are drawn again only when something that casts one has moved. */
+  let cast = "";
+  let seen = "";
+  let clock = 0;
   const move = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
     pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
@@ -300,6 +313,17 @@ export async function createHeroView(
   const target = new Vector3();
   const muzzle = new Vector3();
   const way = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+
+  const aimLight = (at: Vector3, spread: number) => {
+    key.target.position.copy(at);
+    key.position.copy(KEY).multiplyScalar(set.distance).add(at);
+    const lens = key.shadow.camera;
+    lens.left = lens.bottom = -spread;
+    lens.right = lens.top = spread;
+    lens.near = set.distance * 0.3;
+    lens.far = set.distance * 2;
+    lens.updateProjectionMatrix();
+  };
 
   /** The dot: out of the name in one curve, down into the chamber, and in with the slide. */
   const moveDot = (t: number, closed: number) => {
@@ -337,9 +361,11 @@ export async function createHeroView(
       if (size) {
         set.dispose();
         set = build();
+        story.refresh();
         stale = true;
       }
       size = next;
+      cast = seen = "";
     },
     render(_renderer, time, delta) {
       const t = state.now;
@@ -382,19 +408,16 @@ export async function createHeroView(
       // --- Camera: only the path, the recoil and the hit.
       const kick = gun ? gun.update(t, since, time) : 0;
       const jolt = Math.exp(-sinceHit * 8) * Math.sin(sinceHit * 18);
-      const pose = set.path.pose(t);
-      camera.look(kick * 14, jolt * 7 - kick * 8, pose.slice(0, 3) as V3, pose.slice(3, 6) as V3, pose[6] + jolt * 0.005, lift);
+      const view = set.path.pose(t);
+      camera.look(kick * 14, jolt * 7 - kick * 8, view.slice(0, 3) as V3, view.slice(3, 6) as V3, view[6] + jolt * 0.005, lift);
 
       // --- Him, in front of the field. His shadow falls away from the cursor.
       const here = t < TIME.gone;
       person.mesh.visible = here;
       if (here) {
         const calm = 1 - ramp(t, TIME.turn[0], TIME.turn[1]);
-        const wake = Math.min(time / 3, 1);
-        eased.x = damp(eased.x, pointer.x, 2.2, delta);
-        eased.y = damp(eased.y, pointer.y, 2.2, delta);
-        const light = { x: (eased.x * 0.42 + Math.sin(time * 0.5) * 0.05 * wake) * calm, y: (eased.y * 0.3 + Math.sin(time * 0.37) * 0.04 * wake) * calm };
-        person.show(frameAt(t, phonePhotos));
+        const light = { x: eased.x * 0.42 * calm, y: eased.y * 0.3 * calm };
+        person.show(pose.photo(t), renderer);
         const go = ramp(t, TIME.turn[0], 0.15);
         const mix = (key: "x" | "y" | "size") => lerp(rest[key], turned[key], go);
         person.place(mix("x"), mix("y") - (set.phone ? SINK * set.heroHeight * ramp(t, TIME.leave[0], TIME.leave[1]) : 0), mix("size"), set.wall, light);
@@ -458,8 +481,8 @@ export async function createHeroView(
       // --- The laser rests on the last letter. In the hold everything stops; only the laser is never quite still.
       const mark = letters[letters.length - 1];
       target.set(mark.x + mark.width / 2 + 0.5, line.y - 4 * mm + (Math.sin(time * 1.7) * 1.4 + Math.sin(time * 4.1) * 0.5) * mm, line.z + Math.sin(time * 1.13) * 0.8 * mm);
-      const reach = clamp((t - TIME.laser[0]) / (TIME.laser[1] - TIME.laser[0]), 0, 1);
-      laser.update(from, target, t < TIME.shot ? reach : 0, mm / 1.29);
+      const beam = clamp((t - TIME.laser[0]) / (TIME.laser[1] - TIME.laser[0]), 0, 1);
+      laser.update(from, target, t < TIME.shot ? beam : 0, mm / 1.29);
 
       // --- The bullet: through the name, then down with the pieces.
       const tip = flight - 1.55 * calibre;
@@ -486,28 +509,35 @@ export async function createHeroView(
       broken.update(t, (i) => headline.progress(i, t));
       if (broken.group.visible) letters[0].mesh.visible = false;
 
-      // --- Shadows are drawn where the camera looks, as sharp as its distance allows.
-      const focus = camera.position.distanceTo(target.set(pose[3], pose[4], pose[5]));
-      const spread = Math.max(0.6 * tall, focus * 0.72 * Math.max(1, width / height / 1.75));
-      key.target.position.copy(target);
-      key.position.copy(KEY).multiplyScalar(distance).add(target);
-      const lens = key.shadow.camera;
-      lens.left = lens.bottom = -spread;
-      lens.right = lens.top = spread;
-      lens.near = distance * 0.3;
-      lens.far = distance * 2;
-      lens.updateProjectionMatrix();
+      // --- Shadows. The light stands still over everything that casts one; only the falling pieces take it along.
+      const falling = t > TIME.pin;
+      const { reach: near } = set;
+      if (falling) {
+        const focus = camera.position.distanceTo(target.set(view[3], view[4], view[5]));
+        aimLight(target, Math.max(0.6 * tall, focus * 0.72 * Math.max(1, width / height / 1.75)));
+      } else aimLight(target.set(near.x, near.y, 0), near.spread);
+      const moving = (t > TIME.build[0] && t < TIME.close[1] + 0.01) || t > TIME.shot;
+      const casting = `${set.width} ${solid.toFixed(3)} ${settled.toFixed(3)} ${moving ? t.toFixed(4) : t > TIME.shot} ${kick.toFixed(3)}`;
+      const redraw = casting !== cast && t > 0.004;
+      if (redraw) cast = casting;
 
       // --- First the hero, down to its lower edge ...
       const edge = Math.max(0, Math.round(set.heroHeight - lift));
       renderer.setViewport(0, 0, width, height);
-      renderer.shadowMap.autoUpdate = t > 0.004;
+      renderer.shadowMap.autoUpdate = redraw;
       if (edge > 0) {
         renderer.setScissor(0, height - edge, width, edge);
         renderer.render(scene, camera);
         const s = (t - TIME.ripple[0]) / (TIME.ripple[1] - TIME.ripple[0]);
         // The ripple becomes visible just outside the hand and fades at the first letter.
         if (s > 0 && s < 1) ripple.draw(renderer, camera, set.range * s, ramp(s, 0.02, 0.1) * (1 - ramp(s, 0.72, 1)));
+        // He comes last, so the ripple never runs over his face or hand.
+        if (here) {
+          renderer.shadowMap.autoUpdate = false;
+          camera.layers.set(PERSON);
+          renderer.render(scene, camera);
+          camera.layers.set(0);
+        }
       }
       // ... then what falls past it ...
       const past = Math.min(height - edge, height * ramp(t, TIME.pin - 0.08, TIME.pin + 0.2));
@@ -531,7 +561,31 @@ export async function createHeroView(
       }
       drawFlight();
     },
-    still: () => !stale && state.now >= TIME.end && moment() === last,
+    /** Called before every frame. Moves the clocks on, and says whether the picture would be the same as the last one. */
+    still() {
+      const now = performance.now();
+      const seconds = Math.min(0.1, (now - clock) / 1000);
+      clock = now;
+      story.step(now);
+      const t = state.now;
+      if (t >= TIME.end) return !stale && moment() === last;
+      // The photos wait on the graphics card before they are needed.
+      const uploaded = t < TIME.gone && frames.upload(renderer);
+      const snapping = pose.step(t, seconds);
+      if (t < TIME.turn[1]) {
+        eased.x = damp(eased.x, pointer.x, 2.6, seconds);
+        eased.y = damp(eased.y, pointer.y, 2.6, seconds);
+      }
+      // Only the laser, the shot and the hit go on by themselves.
+      const alive = snapping || (t > TIME.laser[0] && t < TIME.shot + 0.3) || since < 1.6 || sinceHit < 1;
+      // While he raises his hand, a new photo is the only change there is.
+      const quiet = t > TIME.solid[1] && t < TIME.field[0] - 0.02;
+      const place = quiet ? set.path.pose(t).map((value) => value.toFixed(2)) : `${t} ${window.scrollY}`;
+      const next = `${place} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size}`;
+      const same = !stale && !alive && next === seen;
+      seen = next;
+      return same;
+    },
     dispose() {
       observer.disconnect();
       page?.clear();

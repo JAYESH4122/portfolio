@@ -23,6 +23,11 @@ export class Stage {
   private started = false;
   private observer: IntersectionObserver;
   private onScreen = true;
+  /** Share of the full resolution, and what it should become. Goes down on devices that cannot keep up. */
+  private detail = 1;
+  private wanted = 1;
+  private slow = 0;
+  private drawn = false;
 
   /** Draws while `watch` is on screen. Throws when WebGL is not available, so callers can keep the plain HTML version. */
   constructor(private canvas: HTMLCanvasElement, watch: Element, private onFirstFrame: () => void, private onLost: () => void) {
@@ -69,17 +74,34 @@ export class Stage {
   private tick = (now: number) => {
     this.frame = 0;
     if (!this.onScreen || document.hidden) return;
-    const delta = Math.min((now - this.last) / 1000, 0.05);
+    const passed = now - this.last;
+    const delta = Math.min(passed / 1000, 0.05);
     this.last = now;
     this.time += delta;
 
+    const still = this.started && this.views.every((view) => view.still?.());
+    if (still) {
+      this.drawn = false;
+      if (this.detail === this.wanted) {
+        this.frame = requestAnimationFrame(this.tick);
+        return;
+      }
+      // Changing the resolution takes a moment, so it only happens while nothing moves.
+      this.detail = this.wanted;
+    } else if (this.started) this.watch(passed);
+    this.draw(delta);
+    if (!this.started) {
+      this.started = true;
+      this.onFirstFrame();
+      this.test();
+    }
+    this.frame = requestAnimationFrame(this.tick);
+  };
+
+  private draw(delta: number) {
     const origin = this.canvas.getBoundingClientRect();
     const { width, height } = origin;
-    if (this.started && this.views.every((view) => view.still?.())) {
-      this.frame = requestAnimationFrame(this.tick);
-      return;
-    }
-    const ratio = Math.min(window.devicePixelRatio, 2);
+    const ratio = Math.max(1, Math.min(window.devicePixelRatio, 2) * this.detail);
     if (this.canvas.width !== Math.floor(width * ratio) || this.canvas.height !== Math.floor(height * ratio)) {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(width, height, false);
@@ -102,12 +124,34 @@ export class Stage {
       this.renderer.setScissor(x, height - y - box.height, box.width, box.height);
       view.render(this.renderer, this.time, delta);
     }
-    if (!this.started) {
-      this.started = true;
-      this.onFirstFrame();
-    }
-    this.frame = requestAnimationFrame(this.tick);
-  };
+  }
+
+  /** Before the first scroll: how long does the graphics card need for three pictures? More than half a frame each is too much. */
+  private test() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    for (let i = 0; i < 3; i++) this.draw(0);
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return;
+    gl.flush();
+    const start = performance.now();
+    const ask = () => {
+      if (gl.isContextLost()) return;
+      const passed = performance.now() - start;
+      if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && passed < 500) return void setTimeout(ask, 4);
+      gl.deleteSync(fence);
+      if (passed > 26) this.wanted = Math.min(this.wanted, 0.75);
+    };
+    setTimeout(ask, 4);
+  }
+
+  /** Several slow frames in a row: draw fewer pixels rather than stutter. */
+  private watch(passed: number) {
+    this.slow = this.drawn && passed > 24 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
+    this.drawn = true;
+    if (this.slow < 5) return;
+    this.wanted = this.wanted > 0.75 ? 0.75 : 0.625;
+    this.slow = 0;
+  }
 
   dispose() {
     cancelAnimationFrame(this.frame);

@@ -1,71 +1,158 @@
-"""Makes the hero's photos from the originals.
+"""Makes the hero's photos from the two video clips.
 
-  python3 scripts/photos/prepare.py <folder with desktop/01.webp ...> <original portrait-cutout.png> public/images
+  python3 scripts/photos/prepare.py <work folder> <portrait-cutout.png> public/images
 
-Cleans the cut-out for the red field (no light rim, no bits of the old background
-between sleeve and body), crops what is never seen and leaves out what the motion
-does not need. Needs Pillow, numpy and scipy.
+The work folder holds, per clip, the video frames (`turn`, `front`) and the masks a
+background-removal model made of them (`turn-mask`, `front-mask`; a 720 px square
+from x = 440), all named 001.png and so on. The masks here came from ISNet.
+
+Both clips have a flat grey background. It is taken out of every edge pixel exactly,
+so no light rim is left around hair, fingers or sleeves on the red field.
+Needs Pillow, numpy, scipy and opencv.
 """
 import sys
 from pathlib import Path
+import cv2
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
-frames, portrait, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
-# 20 is taken from frame 92 of the original video (the first cut showed two hands). 26 and 27 repeat 25.
-DESKTOP = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32]
-PHONE = [4, 6, 8, 10, 12, 14, 16, 18, 20, 21, 22, 24, 25, 28, 30, 32]
-# The source pictures cover this area of the portrait, in its pixels; only `KEEP` is ever seen.
-AREA = dict(left=-300, right=760, top=-50, bottom=1200)
-KEEP = dict(left=-140, right=716, top=-50, bottom=1060)
+work, portrait, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+GREY = 215.0
+LEFT = 440
+# Pictures are kept at the size of the video: more pixels would only cost memory.
+CLIPS = {
+    "desktop": dict(
+        clip="turn",
+        frames=[22, 24, 26, 29, 32, 34, 36, 38, 40, 42, 44, 46, 48, 51, 54, 57, 60, 63, 66, 70, 74]
+        + [78, 81, 84, 86, 88, 90, 92, 94, 96, 98, 101, 105, 110, 118]
+        + [153, 155, 157, 159, 160, 161, 162, 163, 164, 165, 166, 168],
+        area=dict(left=-140, right=716, top=-50, bottom=1060),
+        steady=False,
+    ),
+    "phone": dict(
+        clip="front",
+        frames=[26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 42, 46, 52, 53, 54, 55, 56, 58],
+        area=dict(left=-124, right=716, top=-24, bottom=974),
+        steady=True,
+    ),
+}
+sift = cv2.SIFT_create(5000)
 
 
-def clean(tone, alpha, scale, pockets):
-    """tone, alpha: 0-255. scale: picture pixels per portrait pixel. pockets: both hands are in the pockets."""
-    if pockets:
-        # Old background, seen between the arms and the body: bright spots low on a black jacket.
-        rows, columns = np.indices(tone.shape) / scale
-        if scale < 1:
-            rows, columns = rows + AREA["top"], columns + AREA["left"]
-        gap = (rows > 600) & (rows < 800) & (((columns > 525) & (columns < 600)) | ((columns > 105) & (columns < 165)))
-        spots, n = nd.label((tone > 175) & (alpha > 0) & gap)
-        for i in range(1, n + 1):
-            if (spots == i).sum() < 900 * scale * scale:
-                hole = nd.gaussian_filter(nd.binary_dilation(spots == i, iterations=2).astype(float), 0.7)
-                alpha = alpha * (1 - np.clip(hole * 1.6, 0, 1))
-    # The rim carries light from the old background: it takes its tone from just inside, if that is darker.
-    inside = nd.binary_erosion(alpha > 245, iterations=3)
-    _, (y, x) = nd.distance_transform_edt(~inside, return_indices=True)
-    rim = (alpha > 0) & ~inside
-    tone = np.where(rim, np.minimum(tone, nd.gaussian_filter(tone, 1)[y, x] + 10), tone)
-    # ... and gets a little narrower.
-    alpha = np.clip((nd.gaussian_filter(alpha, 0.6) - 70) / 150, 0, 1) * 255
-    return tone, alpha
+def align(a, b, mask=None, slack=3.0):
+    """The move, turn and scale that lays picture `a` on `b`."""
+    (k1, d1), (k2, d2) = sift.detectAndCompute(a, mask), sift.detectAndCompute(b, None)
+    pairs = [m for m, n in cv2.BFMatcher().knnMatch(d1, d2, k=2) if m.distance < 0.75 * n.distance]
+    matrix, _ = cv2.estimateAffinePartial2D(
+        np.float32([k1[m.queryIdx].pt for m in pairs]), np.float32([k2[m.trainIdx].pt for m in pairs]), ransacReprojThreshold=slack
+    )
+    return matrix
 
 
-def picture(tone, alpha):
-    return Image.merge("LA", [Image.fromarray(np.uint8(np.clip(c, 0, 255) + 0.5)) for c in (tone, alpha)])
+still = np.array(Image.open(portrait).convert("LA")).astype(float)
+page = (still[..., 0] * still[..., 1] / 255 + GREY * (1 - still[..., 1] / 255)).astype(np.uint8)
 
 
-source = Image.open(portrait).convert("LA")
-tone, alpha = (np.array(c).astype(float) for c in source.split())
-picture(*clean(tone, alpha, 1, True)).save(out / "portrait-cutout.png", optimize=True)
+def cut(frame, mask):
+    """Tone and alpha of one video frame."""
+    tone = frame.astype(float)
+    # Video compression leaves square blocks of pure black in dark cloth. Level them with what is around, and smooth only there.
+    level = np.maximum(tone, 9).astype(np.float32)
+    smooth = cv2.GaussianBlur(cv2.medianBlur(level, 5), (0, 0), 2.2)
+    even = np.clip((30 - nd.maximum_filter(smooth, 5)) / 14, 0, 1)
+    tone = level + (smooth - level) * cv2.GaussianBlur(even.astype(np.float32), (0, 0), 1)
+    alpha = np.zeros_like(tone)
+    alpha[:, LEFT : LEFT + 720] = mask.astype(float) / 255
+    # Pure background the model was unsure about, or took for him: patches between arm and body, or between fingers.
+    # What touches the outside and is not among dark cloth is the soft edge of a hand, and stays.
+    calm = cv2.GaussianBlur(tone, (0, 0), 0.8)
+    cloth = cv2.blur((tone < 70).astype(np.float32), (25, 25))
+    spots, n = nd.label((np.abs(calm - GREY) < 11) & (alpha > 0.03))
+    outside = nd.binary_dilation(alpha <= 0.03, iterations=2)
+    gaps = np.zeros(tone.shape, bool)
+    for i, where in enumerate(nd.find_objects(spots), 1):
+        patch = spots[where] == i
+        if patch.sum() < 7 or (np.abs(calm[where] - GREY) < 5)[patch].sum() < 5:
+            continue
+        sure = alpha[where][patch].mean()
+        # A bright spot on him, such as the tip of the nose, is small and the model is certain of it.
+        if sure > 0.96 and patch.sum() < 60:
+            continue
+        among = cloth[where][patch].mean()
+        enclosed = not outside[where][patch].any()
+        if among > 0.55 or (enclosed and sure < 0.9):
+            gaps[where] |= patch
+    alpha *= 1 - np.clip(cv2.GaussianBlur(nd.binary_dilation(gaps).astype(np.float32), (0, 0), 0.8) * 1.35, 0, 1)
+    # On the edge of dark cloth the grey itself tells how much of it is seen.
+    dark = nd.minimum_filter(np.where(alpha > 0.97, calm, 255), 7)
+    exact = np.clip((GREY - 3 - tone) / np.maximum(GREY - 3 - dark, 1), 0, 1)
+    alpha = np.where((alpha > 0.03) & (alpha < 0.75) & (dark < 60), np.minimum(alpha, exact), alpha)
+    alpha = np.clip((alpha - 0.08) / 0.86, 0, 1)
+    # Take the grey out of what is left of it, and out of the last pixel inside dark cloth.
+    tone = np.where(alpha > 0.04, np.clip((tone - (1 - alpha) * GREY) / np.maximum(alpha, 0.04), 0, 255), 0)
+    rim = (alpha > 0) & (nd.minimum_filter(alpha, 5) < 0.5) & (dark < 60)
+    tone = np.where(rim, np.minimum(tone, dark + 26), tone)
+    return tone, alpha * 255
 
-for name, numbers, height in (("desktop", DESKTOP, None), ("phone", PHONE, 760)):
-    folder = out / "snap" / name
-    folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.webp"):
+
+def extend(t, a, area, scale):
+    """The clip ends above the portrait's lower edge. What is missing comes from the portrait, as wide as he is there."""
+    row = lambda y: round((y - area["top"]) * scale)
+    edges = lambda line: np.flatnonzero(line > 128)[[0, -1]]
+    left, right = edges(a[row(962)])
+    from_left, from_right = edges(still[962, :, 1])
+    y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]].astype(np.float32)
+    x = from_left + (x - left) * (from_right - from_left) / (right - left)
+    y = np.minimum(y / scale + area["top"], page.shape[0] - 3).astype(np.float32)
+    more = [cv2.remap(still[..., c].astype(np.float32), x.astype(np.float32), y, cv2.INTER_LINEAR) for c in (0, 1)]
+    mix = np.clip((y - 945) / 22, 0, 1)
+    return t + (more[0] - t) * mix, a + (more[1] - a) * mix
+
+
+for name, clip in CLIPS.items():
+    folder = work / clip["clip"]
+    read = lambda i: cv2.imread(str(folder / f"{i:03d}.png"), 0)
+    first = read(1)
+    base = align(first, page, slack=4)
+    laid = cv2.warpAffine(first, base, (page.shape[1], page.shape[0]), borderValue=GREY)
+    # The black and white of the portrait.
+    same = (still[..., 1] > 250) & (np.abs(laid.astype(float) - still[..., 0]) < 45)
+    gain, lift = np.polyfit(laid[same].astype(float), still[..., 0][same], 1)
+    area = clip["area"]
+    scale = 1 / np.hypot(*base[0, :2])
+    size = (round((area["right"] - area["left"]) * scale), round((area["bottom"] - area["top"]) * scale))
+    head = np.zeros_like(first)
+    head[60:262, 716:904] = 255
+    target = out / "snap" / name
+    target.mkdir(parents=True, exist_ok=True)
+    for old in target.glob("*.webp"):
         old.unlink()
-    for i, number in enumerate(numbers):
-        image = Image.open(frames / "desktop" / f"{number:02d}.webp").convert("RGBA")
-        scale = image.height / (AREA["bottom"] - AREA["top"])
-        cut = lambda side, axis: round((KEEP[side] - AREA[axis]) * scale)
-        r, _, _, a = image.split()
-        tone, alpha = clean(np.array(r).astype(float), np.array(a).astype(float), scale, number < 10)
-        result = picture(tone, alpha).convert("RGBA").crop((cut("left", "left"), cut("top", "top"), cut("right", "left"), cut("bottom", "top")))
-        if height:
-            result = result.resize((round(result.width * height / result.height), height), Image.LANCZOS)
-        result.save(folder / f"{i + 1:02d}.webp", quality=80, alpha_quality=90, method=6)
-    size = sum(f.stat().st_size for f in folder.glob("*.webp"))
-    print(name, len(numbers), "photos", result.size, round(size / 1024), "KB")
+    drift = np.zeros(2)
+    if clip["steady"]:
+        # Head and body stay where they are: the small sway of the clip is taken out.
+        points = []
+        for i in clip["frames"]:
+            move = align(read(i), first, head, 2)
+            c = np.array([810, 160, 1])
+            points.append(move @ c - c[:2])
+        points = nd.gaussian_filter1d(np.array(points), 1.2, axis=0, mode="nearest")
+    for n, i in enumerate(clip["frames"]):
+        tone, alpha = cut(read(i), cv2.imread(str(work / (clip["clip"] + "-mask") / f"{i:03d}.png"), 0))
+        move = base.copy()
+        if clip["steady"]:
+            move[:, 2] += base[:, :2] @ points[n]
+        move[:, 2] -= [area["left"], area["top"]]
+        move *= scale
+        lay = lambda c: cv2.warpAffine(c.astype(np.float32), move, size, flags=cv2.INTER_CUBIC)
+        a = np.clip(lay(alpha), 0, 255)
+        t = lay(tone * alpha / 255) / np.maximum(a / 255, 1e-3) * gain + lift
+        # The black of the portrait.
+        t = t - 7 * np.clip((60 - t) / 40, 0, 1)
+        t = np.where(a > 0, np.clip(t, 0, 250), 0)
+        if area["bottom"] > 1000:
+            t, a = extend(t, a, area, scale)
+        image = Image.merge("LA", [Image.fromarray(np.uint8(c + 0.5)) for c in (np.clip(t, 0, 254), np.clip(a, 0, 254))])
+        image.convert("RGBA").save(target / f"{n + 1:02d}.webp", quality=66, alpha_quality=80, method=6)
+    kb = sum(f.stat().st_size for f in target.glob("*.webp")) / 1024
+    print(name, len(clip["frames"]), "photos", size, f"{kb:.0f} KB, tone x{gain:.2f} {lift:+.0f}, 1 px = {1 / scale:.3f} portrait px")
