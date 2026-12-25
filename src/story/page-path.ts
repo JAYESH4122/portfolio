@@ -75,7 +75,6 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const [hold] = all(".hold");
   const [about] = all(".about");
   const [contact] = all(".contact");
-  const [round] = all<SVGElement>(".round-stamp");
   const skills = all(".skills");
   const cards = all(".card:not(.card-next)");
   const [closing] = all(".card-next");
@@ -114,7 +113,6 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const u = Math.min(width, 1920) / 819;
   const [one, two] = skills.map((list) => box(list));
   const bottom = box(about).bottom;
-  const turn = box(round);
   const margin = wide ? 15 * u : 9;
   const dot = inkBox(measureLetters(stop)[0], parseFloat(getComputedStyle(stop).fontSize));
   const end: Point = [dot.x, dot.y + window.scrollY - extra];
@@ -148,15 +146,13 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     go(margin, bottom);
     edge = margin;
   } else {
-    // Down beside the text, down the first divider, up the second, and out to the right.
+    // Down beside the text, down both dividers, one below the other, and out to the right.
     const over = one.top - 17;
     go(start[0], over);
     go(one.left, over);
-    go(one.left, Math.max(one.bottom, two.bottom) + 18);
-    go(two.left, Math.max(one.bottom, two.bottom) + 18);
-    go(two.left, over);
+    go(one.left, two.bottom + 18);
     edge = width - margin;
-    go(edge, over);
+    go(edge, two.bottom + 18);
   }
   let right = wide;
   for (const row of rows) {
@@ -218,7 +214,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
       ]
     : [
         [mark([one.left, one.top], seen(one.top, 0.62)), mark([one.left, one.bottom], seen(one.bottom, 0.72))],
-        [mark([two.left, two.bottom], seen(two.bottom, 0.64)), mark([two.left, two.top], seen(two.top, 0.2))],
+        [mark([two.left, two.top], seen(two.top, 0.68)), mark([two.left, two.bottom], seen(two.bottom, 0.72))],
       ];
   const rule = wide ? [mark([two.left - 60, bottom], during(0.68)), mark([margin + 60, bottom], during(0.96))] : null;
   const passes = new Map<HTMLElement, number>();
@@ -246,11 +242,13 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
 
   const lists = skills.map((list, i) => {
     const place = i ? two : one;
-    const up = wide ? i === 0 : i === 1;
+    const up = wide && i === 0;
     list.style.setProperty("--from", up ? "100%" : "0%");
     const items = [...list.querySelectorAll<HTMLElement>("h3, li")].map((item) => {
-      const { y } = box(item);
-      return { item, share: up ? (place.bottom - y) / (place.bottom - place.top) : (y - place.top) / (place.bottom - place.top) };
+      const { x, y } = box(item);
+      const share = (up ? place.bottom - y : y - place.top) / (place.bottom - place.top);
+      // Along a row, the logos beside the line come first.
+      return { item, share: Math.min(1, share + (0.1 * (x - place.left)) / place.width) };
     });
     return { list, items, range: draw[i] };
   });
@@ -266,8 +264,6 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     /** Puts the page in the state that belongs to a distance. */
     update(distance: number) {
       const nose = distance + bulletLength / 2;
-      const [turnFrom, turnTo] = wide ? [20, 420] : [Math.max(0, route.find([start[0], turn.top], 0) - 40), route.find([turn.x, one.top - 17], 0) + 60];
-      write(round as unknown as HTMLElement, "--turn", settle(distance, turnFrom, turnTo));
       for (const { list, items, range } of lists) {
         const share = Math.min(1, Math.max(0, (nose - range[0]) / (range[1] - range[0])));
         write(list, "--draw", share);

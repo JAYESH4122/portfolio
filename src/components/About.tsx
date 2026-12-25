@@ -1,17 +1,7 @@
-import { site, skills } from "@/config/site";
-import { RoundStamp } from "./Stamp";
+import { site } from "@/config/site";
+import { skillGroups } from "@/data/skills";
 
-function SkillList({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className="skills">
-      <h3>{title}</h3>
-      <ul>
-        {items.map((item) => <li key={item}>{item}</li>)}
-      </ul>
-    </div>
-  );
-}
-
+/** What I stand for and what I work with. The bullet draws each line and stamps the logos onto the paper as it passes. */
 export function About() {
   return (
     <section className="about" id="about" aria-labelledby="about-title">
@@ -20,12 +10,21 @@ export function About() {
           {site.manifesto.map((line) => <span key={line}>{line} </span>)}
         </h2>
         <p className="body">{site.about}</p>
-        <p className="body">{site.availability}, based in India.</p>
       </div>
-      <RoundStamp />
       <div className="expertise" id="expertise">
-        <SkillList title="Frontend" items={skills.frontend} />
-        <SkillList title="Backend & AI" items={skills.backend} />
+        {skillGroups.map(({ title, skills }) => (
+          <div key={title} className="skills">
+            <h3>{title}</h3>
+            <ul>
+              {skills.map(({ name, Logo }) => (
+                <li key={name}>
+                  <Logo className="skill-logo" aria-hidden="true" />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </section>
   );
