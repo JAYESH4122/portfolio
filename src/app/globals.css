@@ -235,7 +235,7 @@ body:has(.hero-track) > .header { display: none; }
   the finished page, so nothing depends on scripts or WebGL to be visible.
 */
 .about, .work { position: relative; padding: 44px var(--gutter) 52px; }
-.about::after, .work::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--ink); transform: scaleX(var(--draw, 1)); transform-origin: var(--from, 100%) 0; }
+.about::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--ink); transform: scaleX(var(--draw, 1)); transform-origin: var(--from, 100%) 0; }
 .about h2 { margin-top: 10px; font-size: min(56px, 14vw); line-height: 1.12; }
 .contact h2 { margin-top: 10px; font-size: min(76px, 17.6vw); line-height: 1.08; }
 .about .body { max-width: 34em; }
@@ -260,11 +260,9 @@ body:has(.hero-track) > .header { display: none; }
 .cards { display: grid; gap: 16px; margin-top: 14px; }
 .card {
   position: relative;
-  opacity: var(--in, 1);
-  transform: perspective(900px) translateY(calc((1 - var(--in, 1)) * 70px)) rotateX(calc(var(--lean-x, 0) * 1deg)) rotateY(calc(var(--lean-y, 0) * 1deg)) rotate(calc(var(--knock, 0) * 1deg));
+  transform: perspective(900px) rotateX(calc(var(--lean-x, 0) * 1deg)) rotateY(calc(var(--lean-y, 0) * 1deg));
 }
 @media (prefers-reduced-motion: reduce) { .card { transform: none; } }
-.card-hole { position: absolute; top: 22px; right: 22px; width: 26px; height: 26px; margin: -13px; opacity: var(--hole, 0); }
 .card { --under: var(--paper); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 20px 18px 18px; border: 1px solid var(--ink); transition: background-color 0.2s ease-out, color 0.2s ease-out; }
 .card-text { position: relative; }
 .card-text p + p { margin-top: 2px; }
@@ -280,13 +278,76 @@ body:has(.hero-track) > .header { display: none; }
 .card-tech { font-size: 14px; }
 .card-next { min-height: 230px; padding: 0; background: var(--ink); }
 .card-next a { display: grid; flex: 1; place-items: center; }
-.card-next .stamp { font-size: 30px; transition: scale 0.2s ease-out; opacity: var(--press, 1); transform: scale(calc(1.7 - 0.7 * var(--press, 1))); }
+.card-next .stamp { font-size: 30px; transition: scale 0.2s ease-out; }
 .card-next a:hover .stamp { scale: 1.05; }
 .card-next a:focus-visible { outline-color: var(--paper); outline-offset: -8px; }
 
 @media (min-width: 600px) {
   .cards { grid-template-columns: repeat(2, 1fr); }
   .card-next { grid-column: 1 / -1; }
+}
+
+/* ---------- Posters ---------- */
+
+/*
+  One sheet per project, as large as the window. By default they follow one another;
+  with scripts and motion they lie on a pile and story/posters.ts tears them open.
+  --under, the colour of the sheet, also shows through the drawings.
+*/
+.work:has(.pile) { padding-bottom: 0; }
+.pile-track { margin: 18px calc(var(--gutter) * -1) 0; }
+.pile { position: relative; isolation: isolate; border-top: 1px solid var(--ink); }
+.sheet { position: relative; --under: var(--paper); --art: var(--ink); color: var(--ink); }
+.sheet[data-tone="ink"] { --under: var(--ink); --art: var(--paper); color: var(--paper); }
+/* On red, the one accented thing is paper. */
+.sheet[data-tone="red"] { --under: #c4221e; --red: var(--paper); color: var(--paper); }
+.sheet-face { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 100svh; padding: 0 var(--gutter) 26px; background-color: var(--under); overflow: clip; }
+.sheet[data-tone="paper"] .sheet-face { background-image: url("/images/grain.png"); background-size: 256px 256px; }
+.sheet-edge, .sheet-shade { display: none; position: absolute; inset: 0; }
+
+.sheet-art { flex: 1; display: grid; place-items: center; min-height: 0; padding-block: 58px 26px; color: var(--art); }
+.sheet-art .art { width: 100%; height: 100%; max-height: 42svh; overflow: visible; scale: calc(1.14 - 0.14 * var(--in, 1)); rotate: calc(var(--knock, 0) * 1deg); }
+.sheet h3 { --stretch: 1.75; --line: 0.93em; height: calc(var(--lines) * var(--line) * var(--stretch)); font-size: calc((100vw - 2 * var(--gutter)) / var(--fit) * 0.985); line-height: var(--line); white-space: nowrap; }
+.sheet h3[style*="--lines:2"] { --stretch: 1.22; }
+.sheet h3 > span { display: block; transform: scaleY(var(--stretch)); transform-origin: 0 0; }
+.sheet h3 > span > span { display: block; }
+.sheet-text { position: relative; margin-top: 14px; }
+.sheet-summary { font-size: 1.15em; font-weight: 500; }
+.sheet-tech { margin-top: 2px; font-size: 14px; }
+.sheet-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 12px; font-size: 14px; }
+.sheet-links a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
+.sheet-links a:not(.sheet-open) { text-decoration: underline; text-decoration-thickness: 1px; }
+.sheet-links a:not(.sheet-open):hover { text-decoration-thickness: 2px; }
+.sheet-open { padding: 0 18px; background: var(--ink); color: var(--paper); font-weight: 500; transition: background-color 0.2s ease-out, color 0.2s ease-out; }
+.sheet[data-tone="ink"] .sheet-open { background: var(--paper); color: var(--ink); }
+.sheet-open .arrow { transition: translate 0.25s ease-out; }
+.sheet-open:hover .arrow { translate: 6px 0; }
+@media (hover: hover) {
+  .sheet:not([data-tone="red"]) .sheet-open:hover { background: #c4221e; color: var(--paper); }
+  .sheet[data-tone="red"] .sheet-open:hover { background: var(--paper); color: var(--ink); }
+}
+
+.sheet-next .sheet-face { padding: 0; }
+.sheet-next a { display: grid; flex: 1; place-items: center; }
+.sheet-next a:focus-visible { outline-offset: -14px; }
+.sheet-next .stamp { font-size: min(12.4vw, 19svh, 170px); opacity: var(--press, 1); transform: scale(calc(1.6 - 0.6 * var(--press, 1))); transition: scale 0.2s ease-out; }
+.sheet-next a:hover .stamp { scale: 1.03; }
+
+@media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .pile-track { height: calc(100lvh + var(--screens) * 100svh); }
+  /* As tall as the window ever gets; what is on the sheets keeps to the part that is always visible. */
+  .pile { position: sticky; top: 0; height: 100lvh; }
+  /* Only what can be seen of a sheet takes clicks, not its whole box. */
+  .sheet { position: absolute; inset: 0; pointer-events: none; }
+  .sheet-face { pointer-events: auto; }
+  .sheet-face { height: 100%; min-height: 0; padding-bottom: calc(26px + 100lvh - 100svh); }
+  .sheet:not(:first-child) > * { clip-path: circle(0); }
+  .sheet[data-state="open"] > .sheet-face { clip-path: none !important; }
+  .sheet[data-state="closed"] > * { clip-path: circle(0) !important; }
+  .sheet[data-state="opening"] > :is(.sheet-edge, .sheet-shade) { display: block; }
+  /* The torn paper, and the shadow it throws into the hole. */
+  .sheet-edge { background: #faf7ef; }
+  .sheet-shade { background: color-mix(in srgb, var(--under) 62%, #000); }
 }
 
 /* ---------- Project page ---------- */
@@ -394,16 +455,31 @@ body:has(.hero-track) > .header { display: none; }
   .work h1, .work h2 { font-size: calc(54 * var(--u)); line-height: calc(62 * var(--u)); }
   .work .text-link { font-size: clamp(12px, 9.4 * var(--u), 18px); }
   .cards { grid-template-columns: repeat(12, 1fr); gap: calc(15 * var(--u)); margin-top: calc(14 * var(--u)); }
-  .card-hole { top: calc(11 * var(--u)); right: calc(11 * var(--u)); }
   .card { grid-column: span 5; min-height: calc(262 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); }
   .card:is(:nth-child(4n + 1), :nth-child(4n)) { grid-column: span 7; flex-direction: row; align-items: flex-end; }
   .card > .art { height: calc(146 * var(--u)); max-width: none; }
-  /* Wide cards: words on the left, the drawing on the right, clear of the bullet's hole. */
+  /* Wide cards: words on the left, the drawing on the right. */
   .card:is(:nth-child(4n + 1), :nth-child(4n)) > .art { order: 1; flex: none; align-self: flex-end; width: calc(238 * var(--u)); height: auto; margin: 0 calc(12 * var(--u)) calc(4 * var(--u)) 0; }
   .card h3 { font-size: calc(30 * var(--u)); line-height: 1.16; }
   .card-tech { font-size: clamp(12px, 9.4 * var(--u), 18px); }
   .cards > .card-next.card-next.card-next { grid-column: 1 / -1; flex-direction: column; align-items: stretch; min-height: calc(140 * var(--u)); padding: 0; }
   .card-next .stamp { font-size: calc(23 * var(--u)); }
+
+  /* The words on one side, the drawing on the other, changing sides from sheet to sheet. */
+  .pile-track { margin-top: calc(14 * var(--u)); }
+  .sheet-face { display: grid; grid-template: auto 1fr / 1fr 1fr; column-gap: calc(18 * var(--u)); padding-top: 13svh; padding-bottom: calc(24 * var(--u)); }
+  .sheet-next .sheet-face { display: flex; }
+  .sheet-art { grid-area: 1 / 2 / 3; padding: 0; margin-top: -13svh; margin-bottom: calc(-24 * var(--u)); }
+  .sheet-art .art { max-height: 84svh; }
+  .sheet[data-side="left"] .sheet-art { grid-column: 1; }
+  .sheet[data-side="left"] :is(h3, .sheet-text) { grid-column: 2; }
+  .sheet h3 { --stretch: 2.1; grid-area: 1 / 1; font-size: min((50vw - var(--gutter) - 9 * var(--u)) / var(--fit) * 0.985, 24svh); }
+  .sheet h3[style*="--lines:2"] { --stretch: 1.42; }
+  .sheet-text { grid-area: 2 / 1; align-self: end; margin: 0; }
+  .sheet-summary { font-size: calc(17 * var(--u)); line-height: 1.25; }
+  .sheet-tech { margin-top: calc(3 * var(--u)); font-size: clamp(13px, 9.4 * var(--u), 19px); }
+  .sheet-links { gap: 4px calc(13 * var(--u)); margin-top: calc(11 * var(--u)); font-size: clamp(13px, 9.4 * var(--u), 19px); }
+  .sheet-open { min-height: calc(28 * var(--u)) !important; padding-inline: calc(13 * var(--u)); }
 
   .project { grid-template-columns: calc(230 * var(--u)) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: calc(28 * var(--u)); padding-top: calc(16 * var(--u)); }
   .project h1 { margin-top: calc(9 * var(--u)); font-size: calc(43 * var(--u)); line-height: 1.16; }

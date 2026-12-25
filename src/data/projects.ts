@@ -63,7 +63,7 @@ export const projects: Project[] = [
     slug: "alpha-consultancy",
     title: "Alpha Consultancy",
     summary: "Privacy-first anonymous hiring app.",
-    art: "people",
+    art: "passes",
     about: [
       "A recruitment app for employees, employers and an admin team. Both sides stay anonymous until screening, consent and an approved interview are in place.",
       "This is a working demo, not a live service.",

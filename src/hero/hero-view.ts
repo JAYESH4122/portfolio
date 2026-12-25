@@ -4,7 +4,7 @@ import {
 import type { StoryMode } from "@/config/site";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
-import { contentScroll, createPagePath, type PagePath } from "@/story/page-path";
+import { contentScroll, createPagePath, flightScroll, type PagePath } from "@/story/page-path";
 import { createSmoke } from "@/three/air";
 import { createBullet, dipTip, loadBrass } from "@/three/brass";
 import { createGun, createLaser } from "@/three/gun";
@@ -406,19 +406,19 @@ export async function createHeroView(
 
       // --- The page after the hero: dividers, lists, cards and the full stop follow the bullet.
       const along = page ? page.distance(state.scroll) : 0;
-      page?.update(along);
+      page?.update(along, state.scroll);
       const drawFlight = () => {
         if (!page) return;
         if (t < TIME.page) return void logos.update(onPage);
         const moved = contentScroll();
-        const toScreen = (x: number, y: number) => onPage(x, y - moved);
+        const flown = flightScroll();
         renderer.setScissor(0, 0, set.width, set.height);
         renderer.shadowMap.autoUpdate = true;
-        if (logos.update(toScreen)) {
+        if (logos.update((x, y) => onPage(x, y - moved))) {
           renderer.clearDepth();
           renderer.render(logos.scene, pageCamera);
         }
-        flightScene.update(page, along, set.bulletLength, toScreen, set.distance);
+        flightScene.update(page, along, set.bulletLength, (x, y) => onPage(x, y - flown), set.distance);
         renderer.clearDepth();
         renderer.render(flightScene.scene, pageCamera);
       };
