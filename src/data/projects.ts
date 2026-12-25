@@ -23,13 +23,19 @@ export type Project = {
 /** The only place projects are defined. Add an entry and the grid, its page and the story adapt. */
 export const projects: Project[] = [
   {
-    slug: "wear-wine",
-    title: "Wear Wine",
+    slug: "wearvine",
+    title: "WearVine",
     summary: "Online clothing store.",
     art: "shirt",
-    about: ["A clothing store with cart, wishlist, accounts and order tracking. Products, sizes, colours and pages are managed in Payload CMS."],
-    tech: ["Next.js", "Payload CMS", "TypeScript", "GSAP"],
-    links: [{ label: "Code on GitHub", href: "https://github.com/JAYESH4122/Wear-Wine-Ecommerce" }],
+    about: [
+      "A live clothing store with cart, wishlist, accounts, Razorpay payments and order tracking. Products, sizes, colours and pages are managed in Payload CMS.",
+      "Built together with a collaborator.",
+    ],
+    tech: ["Next.js", "TypeScript", "Payload CMS", "PostgreSQL"],
+    links: [
+      { label: "Visit the store", href: "https://www.wearvine.com" },
+      { label: "Code on GitHub", href: "https://github.com/JAYESH4122/Wear-Wine-Ecommerce" },
+    ],
   },
   {
     slug: "job-radar",
@@ -58,8 +64,11 @@ export const projects: Project[] = [
     title: "Alpha Consultancy",
     summary: "Privacy-first anonymous hiring app.",
     art: "people",
-    about: ["A recruitment app for employees, employers and an admin team. Both sides stay anonymous until screening, consent and an approved interview are in place."],
-    tech: ["Next.js", "TypeScript"],
+    about: [
+      "A recruitment app for employees, employers and an admin team. Both sides stay anonymous until screening, consent and an approved interview are in place.",
+      "This is a working demo, not a live service.",
+    ],
+    tech: ["Next.js", "TypeScript", "Supabase"],
     links: [{ label: "Code on GitHub", href: "https://github.com/JAYESH4122/alpha-consultancy" }],
     screenshot: { image: alphaConsultancy, alt: "Home page with the headline: Recruitment with a trusted human in the middle" },
   },

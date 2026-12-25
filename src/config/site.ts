@@ -8,12 +8,12 @@ export const STORY_MODE: StoryMode = "shot";
 
 export const site = {
   name: "Jayesh PJ",
-  role: "Full-stack developer",
+  role: "Software engineer",
   location: "India (IST)",
   availability: "Open to work",
   manifesto: ["Good code", "is direction."],
   about:
-    "I’m a software engineer who connects high-end design with solid full-stack engineering.",
+    "I’m a software engineer who builds full-stack web products with TypeScript, React and Next.js, and I’m growing into AI engineering.",
   email: "jayeshpj412@gmail.com",
   github: "https://github.com/JAYESH4122",
   /** Full profile URL. While this is null, no LinkedIn link is shown. */
@@ -22,7 +22,7 @@ export const site = {
 
 export const skills = {
   frontend: ["Next.js", "React", "TypeScript", "GSAP", "Three.js", "Framer Motion"],
-  backend: ["Node.js", "Express", "Java", "PostgreSQL", "MongoDB", "Docker", "Prisma", "Vercel"],
+  backend: ["Node.js", "Python", "PostgreSQL", "Payload CMS", "Prisma", "Docker", "AWS S3", "Vercel"],
 };
 
 export const navLinks = [
