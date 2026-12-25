@@ -276,6 +276,7 @@ body:has(.hero-track) > .header { display: none; }
 :is(.panel-view, .shot) .art { position: absolute; inset: 14%; width: 72%; height: 72%; }
 .panel h3 { font-size: 19px; font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; }
 .panel p { margin-top: 2px; font-size: 14px; line-height: 1.4; }
+.panel-stop { display: none; }
 /* The title's link covers the whole panel. */
 .panel h3 a { outline: none; }
 .panel h3 a::after { content: ""; position: absolute; inset: 0; }
@@ -470,6 +471,77 @@ body:has(.hero-track) > .header { display: none; }
   .footer { grid-template-columns: 1fr auto auto; align-items: center; gap: calc(6 * var(--u)) calc(32 * var(--u)); padding-block: calc(22 * var(--u)) calc(18 * var(--u)); }
   .footer-name { font-size: calc(26 * var(--u)); }
   .footer-note { grid-column: 1 / -1; font-size: clamp(12px, 8.4 * var(--u), 16px); }
+}
+
+/* ---------- The drawer ---------- */
+
+/*
+  Behind the sheet the projects are large cards that overlap: down the screen on phones,
+  across it on wide screens. The one in front stands upright and shows all of itself, the
+  others lean back and show their names. --a says which one is in front, see Drawer.tsx.
+  --size: a card along the drawer. --step: how much of it the next one leaves free.
+*/
+@media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .rip .panels {
+    --a: 0;
+    --pad: 18px;
+    --wide: min(100vw - 2 * var(--gutter), 74svh);
+    --size: calc(66px + 0.64 * var(--wide));
+    --step: calc((100svh - 2 * var(--pad) - var(--size)) / (var(--n) - 1));
+    display: block;
+    position: relative;
+    padding: 0;
+  }
+  .rip .panel {
+    --d: calc(var(--k) - var(--a));
+    --off: min(1, max(var(--d), -1 * var(--d)));
+    --place: calc(var(--k) * var(--step) + clamp(0, var(--d), 1) * (var(--size) - var(--step)));
+    --down: calc(1 - var(--in, 1));
+    position: absolute;
+    top: var(--pad);
+    left: calc((100% - var(--wide)) / 2);
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0;
+    width: var(--wide);
+    height: var(--size);
+    padding: 0 8px 8px;
+    border-radius: 10px;
+    background: #faf7ef;
+    box-shadow: 0 0 0 1px rgb(17 17 17 / 0.07), 0 -10px 34px rgb(17 17 17 / 0.13), -14px 22px 40px -18px rgb(17 17 17 / 0.3);
+    transform: translateY(calc(var(--place) + var(--down) * 34svh)) perspective(900px) rotateX(calc(-15deg * var(--off) - 34deg * var(--down)));
+    transform-origin: 50% 0;
+    will-change: transform;
+  }
+  .rip .panel-view { flex: 1; aspect-ratio: auto; max-height: none; min-height: 0; border-radius: 5px; box-shadow: none; }
+  .rip .panel-view img { scale: none; }
+  .rip .panel-text { display: block; flex: none; height: 58px; padding: 9px 8px 0; }
+  .rip .panel h3 { font-size: 17px; line-height: 1.25; }
+  .rip .panel h3 .arrow { display: none; }
+  /* The full stop from the hero, for the one in front. */
+  .rip .panel-stop { display: inline-block; color: var(--red); transform: scale(calc(1.5 * (1 - var(--off)))); transform-origin: 0 78%; }
+  .rip .panel p { margin: 0; font-size: 13px; line-height: 1.4; opacity: 0.72; }
+  .rip .panel-view img { transition: object-position 1.2s cubic-bezier(0.4, 0, 0.2, 1); }
+  .rip[data-state="open"] .panel.is-front .panel-view img { object-position: 0 100%; transition: object-position 7s 0.6s cubic-bezier(0.45, 0, 0.3, 1); }
+}
+
+@media (min-width: 900px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .rip .panels { --size: min(56vw, 112svh); --step: calc((100vw - 2 * var(--gutter) - var(--size)) / (var(--n) - 1)); }
+  .rip .panel {
+    top: calc((100svh - var(--tall)) / 2);
+    left: var(--gutter);
+    --tall: calc(74px + 0.6 * var(--size));
+    width: var(--size);
+    height: var(--tall);
+    padding: 0 12px 12px;
+    box-shadow: 0 0 0 1px rgb(17 17 17 / 0.07), -12px 0 38px rgb(17 17 17 / 0.13), -18px 30px 50px -22px rgb(17 17 17 / 0.32);
+    transform: translateX(calc(var(--place) + var(--down) * 30vw)) perspective(1600px) rotateY(calc(20deg * var(--off) + 36deg * var(--down)));
+    transform-origin: 0 50%;
+  }
+  .rip .panel-text { display: flex; align-items: center; height: 62px; padding: 0 10px 0 8px; }
+  .rip .panel h3 { flex: none; font-size: clamp(16px, 1.3vw, 24px); }
+  .rip .panel p { font-size: clamp(14px, 1vw, 18px); opacity: calc(0.72 * (1 - var(--off))); }
 }
 
 /* ---------- /models review page ---------- */

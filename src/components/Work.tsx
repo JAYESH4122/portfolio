@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { projects } from "@/data/projects";
 import { Arrow } from "./Icons";
-import { Projects } from "./Projects";
+import { ProjectDrawer } from "./Projects";
 import { RipStage } from "./RipStage";
 import { Stamp } from "./Stamp";
 
@@ -13,7 +13,7 @@ export function Work() {
   return (
     <section className="work" id="work" aria-labelledby="work-title">
       <RipStage cover={<h2 id="work-title"><span>Selected </span><span>projects</span></h2>}>
-        <Projects most={SHOWN} />
+        <ProjectDrawer most={SHOWN} />
       </RipStage>
       <div className="work-end">
         <Link href="/#contact" className="work-stamp"><Stamp lines={["The next one", "is yours"]} /></Link>

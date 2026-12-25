@@ -5,8 +5,8 @@
  * No three.js in here, so the sheet also opens when there is no 3D.
  */
 
-/** Screens of scrolling: the bullet comes in, it leaves again, and all of it. */
-export const RIP = { enter: 0.08, exit: 0.5, screens: 1 } as const;
+/** Screens of scrolling: the bullet comes in, it leaves again, the cards behind the sheet come to the front one by one, and all of it. */
+export const RIP = { enter: 0.08, exit: 0.5, browse: [0.86, 1.6], screens: 1.7 } as const;
 /** How far behind the bullet the sheet is completely gone, in widths of the window. */
 const TAIL = 0.62;
 /** From here on everything is open. */
@@ -40,6 +40,9 @@ export function ripHold(track: HTMLElement) {
 
 /** Without a bullet to follow: how far the tear has come, in pixels. Goes on beyond the window until all is open. */
 export const tipAt = (now: number, width: number) => ((now - RIP.enter) / (RIP.exit - RIP.enter)) * width;
+
+/** How far the cards have been gone through, 0 to 1, at a share of the hold. */
+export const browsed = (share: number) => clamp((share * RIP.screens - RIP.browse[0]) / (RIP.browse[1] - RIP.browse[0]));
 
 /** Uneven, and the same on every visit. */
 const rough = (i: number) => {
@@ -104,7 +107,8 @@ export function cutSheet(track: HTMLElement): Rip {
     return { bottom: half(-1), top: half(1) };
   });
 
-  const middles = panels.map((panel) => panel.offsetLeft + (width < 900 ? 0 : panel.offsetWidth / 2));
+  // The cards get up one after the other as the tear passes.
+  const middles = panels.map((_, i) => (width * i * 0.55) / panels.length);
   let last = NaN;
   return {
     width,
