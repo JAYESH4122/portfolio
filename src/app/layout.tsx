@@ -6,7 +6,8 @@ import { site } from "@/config/site";
 import "./globals.css";
 
 const anton = Anton({ variable: "--font-anton", weight: "400", subsets: ["latin"] });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+// With the optical size axis, large Inter gets its finer display shapes.
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], axes: ["opsz"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {

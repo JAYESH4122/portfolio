@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ProjectGrid } from "@/components/ProjectGrid";
+import { Projects } from "@/components/Projects";
 import { site } from "@/config/site";
 
 export const metadata: Metadata = { title: `All work — ${site.name}` };
@@ -7,10 +7,9 @@ export const metadata: Metadata = { title: `All work — ${site.name}` };
 export default function WorkPage() {
   return (
     <main id="main">
-      <section className="work work-page">
-        <p className="label">All work</p>
-        <div className="work-head"><h1>Projects</h1></div>
-        <ProjectGrid />
+      <section className="work-page">
+        <h1>All projects</h1>
+        <Projects />
       </section>
     </main>
   );

@@ -12,8 +12,8 @@ const TAIL = 0.62;
 /** From here on everything is open. */
 export const OPENED = RIP.enter + (RIP.exit - RIP.enter) * (1 + TAIL) + 0.02;
 
-/** The tear rises a little on its way, from left to right, as shares of the visible height. */
-const LINE = [0.6, 0.42];
+/** The tear rises a little on its way, right through the heading, as shares of the visible height. */
+const LINE = [0.535, 0.465];
 /** Room for the torn edge and its shadow. */
 const EDGE = 16;
 const SHADE = 54;
