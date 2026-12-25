@@ -1,7 +1,7 @@
 import { site } from "@/config/site";
 import { skillGroups } from "@/data/skills";
 
-/** What I stand for and what I work with. The bullet draws each line and stamps the logos onto the paper as it passes. */
+/** What I stand for and what I work with. The bullet draws each line and fires the logos out of it as it passes. */
 export function About() {
   return (
     <section className="about" id="about" aria-labelledby="about-title">

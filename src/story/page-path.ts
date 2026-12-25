@@ -3,6 +3,9 @@ import { curve, ramp, settle } from "@/three/motion";
 
 type Point = [x: number, y: number];
 
+/** A logo the bullet fires out of the line it draws, in page positions. */
+export type Shot = { item: HTMLElement; logo: SVGElement; from: Point; to: Point; size: number; turn: number; fired: boolean };
+
 /** Lines with rounded corners, measured by the distance along them. */
 export function createRoute(corners: Point[], radius: number) {
   const points: Point[] = [corners[0]];
@@ -244,13 +247,17 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     const place = i ? two : one;
     const up = wide && i === 0;
     list.style.setProperty("--from", up ? "100%" : "0%");
-    const items = [...list.querySelectorAll<HTMLElement>("h3, li")].map((item) => {
-      const { x, y } = box(item);
-      const share = (up ? place.bottom - y : y - place.top) / (place.bottom - place.top);
-      // Along a row, the logos beside the line come first.
-      return { item, share: Math.min(1, share + (0.1 * (x - place.left)) / place.width) };
+    const passed = (y: number) => (up ? place.bottom - y : y - place.top) / (place.bottom - place.top);
+    const title = list.querySelector("h3")!;
+    const shots = [...list.querySelectorAll("li")].map((item) => {
+      const logo = item.querySelector("svg")!;
+      const { x, y, width: size } = box(logo);
+      // Along a row, the furthest one leaves first.
+      const share = Math.min(0.99, passed(y) + 0.13 * (1 - (x - place.left) / place.width));
+      const shot: Shot = { item, logo, from: [place.left, y], to: [x, y], size, turn: i + share, fired: false };
+      return { shot, share };
     });
-    return { list, items, range: draw[i] };
+    return { list, title, share: passed(box(title).y), shots, range: draw[i] };
   });
 
   return {
@@ -258,16 +265,18 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     end,
     holes: cards.map((card) => ({ distance: passes.get(card)! })),
     dot,
+    shots: lists.flatMap(({ shots }) => shots.map(({ shot }) => shot)),
     /** Where to jump for a finished About, and for Work at the top of the window. */
     anchors: { about: extra * 0.97, work: extra + box(document.querySelector(".work")!).top - box(about).top },
     distance: (scroll: number) => flight(scroll)[0],
     /** Puts the page in the state that belongs to a distance. */
     update(distance: number) {
       const nose = distance + bulletLength / 2;
-      for (const { list, items, range } of lists) {
+      for (const { list, title, share: place, shots, range } of lists) {
         const share = Math.min(1, Math.max(0, (nose - range[0]) / (range[1] - range[0])));
         write(list, "--draw", share);
-        items.forEach(({ item, share: place }) => write(item, "--in", ramp(share, place * 0.8, place * 0.8 + 0.2)));
+        write(title, "--in", ramp(share, place * 0.8, place * 0.8 + 0.2));
+        for (const item of shots) item.shot.fired = share >= item.share;
       }
       // The section line grows both ways from where the bullet meets it.
       if (rule) write(about, "--draw", Math.min(1, Math.max(0, (nose - rule[0] + 60) / two.left)));

@@ -11,6 +11,7 @@ import { createGun, createLaser } from "@/three/gun";
 import { createHeadline } from "@/three/headline";
 import { createInk } from "@/three/ink";
 import { createLetter, measureLetters, type Letter } from "@/three/letters";
+import { createLogos } from "@/three/logos";
 import { curve, ramp, type V3 } from "@/three/motion";
 import { createPageFlight } from "@/three/page-flight";
 import { paintText } from "@/three/paint";
@@ -124,6 +125,8 @@ export async function createHeroView(
   scene.add(key, key.target, fill, paper, field.mesh, person.mesh, laser.group, flyer, dot.mesh);
   if (gun && assembly) scene.add(gun.group, assembly.group);
   const flightScene = createPageFlight(body as Mesh<never, MeshBasicMaterial>, !!gun, warm);
+  const logos = createLogos(neutral, brass.casing.roughnessMap!);
+  await logos.build(document.querySelectorAll<SVGElement>(".skill-logo"));
 
   /** Everything that is measured from the page, rebuilt when its size changes. */
   const build = () => {
@@ -265,6 +268,7 @@ export async function createHeroView(
   let set = build();
   await renderer.compileAsync(scene, camera);
   await renderer.compileAsync(set.headline.scene, pageCamera);
+  await renderer.compileAsync(logos.scene, pageCamera);
 
   // --- The rest of the page: measured again whenever it changes its height.
   const main = hero.closest("main")!;
@@ -281,8 +285,10 @@ export async function createHeroView(
     restoreAnchors();
     restoreAnchors = () => {};
     page = null;
+    logos.place([]);
     if (!state.playing) return;
     page = createPagePath(set.beside, story.scrollOf(TIME.page + 0.04), set.bulletLength * (gun ? 1 : 0.4));
+    logos.place(page.shots);
     if (page.anchors.about > 0) restoreAnchors = moveAnchors(hold, page.anchors);
     if (arrived) story.refresh();
     // A link from another page has jumped before the markers were in place.
@@ -402,12 +408,18 @@ export async function createHeroView(
       const along = page ? page.distance(state.scroll) : 0;
       page?.update(along);
       const drawFlight = () => {
-        if (!page || t < TIME.page) return;
+        if (!page) return;
+        if (t < TIME.page) return void logos.update(onPage);
         const moved = contentScroll();
-        flightScene.update(page, along, set.bulletLength, (x, y) => onPage(x, y - moved), set.distance);
+        const toScreen = (x: number, y: number) => onPage(x, y - moved);
         renderer.setScissor(0, 0, set.width, set.height);
-        renderer.clearDepth();
         renderer.shadowMap.autoUpdate = true;
+        if (logos.update(toScreen)) {
+          renderer.clearDepth();
+          renderer.render(logos.scene, pageCamera);
+        }
+        flightScene.update(page, along, set.bulletLength, toScreen, set.distance);
+        renderer.clearDepth();
         renderer.render(flightScene.scene, pageCamera);
       };
       last = moment();
@@ -582,7 +594,8 @@ export async function createHeroView(
       clock = now;
       story.step(now);
       const t = state.now;
-      if (t >= TIME.end) return !stale && moment() === last;
+      const firing = logos.step(seconds);
+      if (t >= TIME.end) return !stale && !firing && moment() === last;
       // The photos wait on the graphics card before they are needed.
       const uploaded = t < TIME.gone && frames.upload(renderer);
       if (t > 0 || uploaded || !calm) calm = now + 500;
@@ -600,7 +613,7 @@ export async function createHeroView(
       const quiet = t > TIME.solid[1] && t < TIME.field[0] - 0.02;
       const place = quiet ? set.path.pose(t).map((value) => value.toFixed(2)) : `${t} ${window.scrollY}`;
       const next = `${place} ${state.wave} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size}`;
-      const same = !stale && !alive && next === seen;
+      const same = !stale && !alive && !firing && next === seen;
       seen = next;
       return same;
     },
@@ -609,6 +622,7 @@ export async function createHeroView(
       page?.clear();
       restoreAnchors();
       flightScene.dispose();
+      logos.dispose();
       delete hero.dataset.act;
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);

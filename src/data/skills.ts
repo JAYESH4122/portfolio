@@ -1,18 +1,16 @@
 import type { ComponentType, SVGProps } from "react";
-import { FaJava } from "react-icons/fa";
+import { FaAws, FaJava } from "react-icons/fa";
 import {
-  SiDocker, SiExpress, SiFramer, SiGit, SiGo, SiGooglegemini, SiGreensock, SiJavascript, SiMongodb, SiMui, SiNextdotjs, SiNodedotjs, SiPayloadcms,
-  SiPostgresql, SiPrisma, SiPython, SiReact, SiRemix, SiSupabase, SiTailwindcss, SiThreedotjs, SiTypescript, SiVite,
+  SiDocker, SiExpress, SiFramer, SiGit, SiGithub, SiGo, SiGooglegemini, SiGreensock, SiJavascript, SiMongodb, SiMui, SiNextdotjs, SiNodedotjs,
+  SiPayloadcms, SiPostgresql, SiPrisma, SiPython, SiReact, SiRemix, SiSupabase, SiTailwindcss, SiThreedotjs, SiTypescript, SiVercel, SiVite, SiVitest,
 } from "react-icons/si";
-import { TbChartDots3, TbCube, TbSparkles } from "react-icons/tb";
-import { S3Logo } from "@/components/Icons";
 
 export type Skill = { name: string; Logo: ComponentType<SVGProps<SVGSVGElement>> };
 export type SkillGroup = { title: string; skills: Skill[] };
 
 /**
  * The only place skills are defined. Two groups, because the bullet draws one line beside each.
- * What has no logo of its own (LLM APIs, vector search, React Three Fiber) gets a plain drawing.
+ * Only things with a real logo, drawn as filled shapes: three/logos.ts turns them into solids.
  */
 export const skillGroups: [SkillGroup, SkillGroup] = [
   {
@@ -29,7 +27,7 @@ export const skillGroups: [SkillGroup, SkillGroup] = [
       { name: "GSAP", Logo: SiGreensock },
       { name: "Three.js", Logo: SiThreedotjs },
       { name: "Framer Motion", Logo: SiFramer },
-      { name: "React Three Fiber", Logo: TbCube },
+      { name: "Vitest", Logo: SiVitest },
     ],
   },
   {
@@ -41,16 +39,16 @@ export const skillGroups: [SkillGroup, SkillGroup] = [
       { name: "Payload", Logo: SiPayloadcms },
       { name: "Go", Logo: SiGo },
       { name: "Java", Logo: FaJava },
-      { name: "LLM APIs", Logo: TbSparkles },
       { name: "Gemini", Logo: SiGooglegemini },
+      { name: "Supabase", Logo: SiSupabase },
       { name: "PostgreSQL", Logo: SiPostgresql },
       { name: "MongoDB", Logo: SiMongodb },
-      { name: "Supabase", Logo: SiSupabase },
-      { name: "Vector search", Logo: TbChartDots3 },
       { name: "Prisma", Logo: SiPrisma },
       { name: "Docker", Logo: SiDocker },
-      { name: "AWS S3", Logo: S3Logo },
+      { name: "AWS", Logo: FaAws },
+      { name: "Vercel", Logo: SiVercel },
       { name: "Git", Logo: SiGit },
+      { name: "GitHub", Logo: SiGithub },
     ],
   },
 ];
