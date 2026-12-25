@@ -279,7 +279,7 @@ body:has(.hero-track) > .header { display: none; }
 .panel-stop { display: none; }
 /* The title's link covers the whole panel. */
 .panel h3 a { outline: none; }
-.panel h3 a::after { content: ""; position: absolute; inset: 0; }
+.panel h3 a::after { content: ""; position: absolute; z-index: 1; inset: 0; }
 .panel:has(a:focus-visible) .panel-view { outline: 2px solid var(--red); outline-offset: 4px; }
 @media (hover: none), (max-width: 899px) { .panel h3 .arrow { display: none; } }
 .panel h3 .arrow { opacity: 0; translate: -6px 0; transition: opacity 0.25s, translate 0.25s ease-out; }
