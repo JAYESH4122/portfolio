@@ -7,7 +7,7 @@ import { ramp, random } from "./motion";
 import { createKeyLight } from "./studio";
 
 const [FROM, TO] = TIME.land;
-const FALL = 0.062;
+const FALL = 0.27;
 
 /**
  * The About headline, landing letter by letter. It lives in plain page space, so
@@ -52,7 +52,7 @@ export function createHeadline(heading: HTMLElement, ink: ReturnType<typeof crea
         // Hidden only while its letters are on their way, never when the story does not play.
         const text = t > TIME.hit && t < landed[line] ? "0" : "";
         if (element.style.opacity !== text) element.style.opacity = text;
-        materials[line].solid = 1 - ramp(t, landed[line] - 0.018, landed[line] - 0.002);
+        materials[line].solid = 1 - ramp(t, landed[line] - 0.08, landed[line] - 0.01);
       });
       letters.forEach((letter, i) => {
         const p = progress(i, t);

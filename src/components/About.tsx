@@ -16,7 +16,6 @@ export function About() {
   return (
     <section className="about" id="about" aria-labelledby="about-title">
       <div className="about-copy">
-        <p className="label">02 — / Manifesto &amp; about</p>
         <h2 id="about-title">
           {site.manifesto.map((line) => <span key={line}>{line} </span>)}
         </h2>

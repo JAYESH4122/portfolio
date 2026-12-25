@@ -22,8 +22,6 @@
   --label: 12px;
   --text: 16px;
 
-  /* Anton is stretched slightly in the hero to reach the design's tall caps. */
-  --title-stretch: 1.6;
 }
 
 @media (min-width: 900px) {
@@ -109,10 +107,20 @@ h1 > span, h2 > span { display: block; }
 }
 body > .header { background-color: var(--paper); background-image: url("/images/grain.png"); background-size: 256px; }
 
+/* Over the hero there is only the menu: the name is already there, large. */
+@media (scripting: enabled) {
+  body:has(.hero-track) > .header { position: fixed; inset: 0 0 auto; }
+  body:has(.hero-track) > .header:not([data-past]) { border-color: transparent; }
+  body:has(.hero-track) > .header:not([data-past], [data-paper]) { background: none; }
+  body:has(.hero-track) > .header:not([data-past]) .logo { visibility: hidden; }
+  /* The links stand on the red field until it is gone (data-tone, set by hero-view.ts). */
+  body:has(.hero-track) > .header:not([data-past], [data-tone="paper"]) .nav { color: var(--paper); }
+}
+
 .logo { font-size: 22px; line-height: 1; }
 .nav { display: none; }
-.nav a, .menu-button { text-transform: uppercase; font-size: 14px; }
-.nav a { padding-block: 10px; text-underline-offset: 6px; }
+.menu-button { font-size: 16px; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 6px; }
 .nav a:hover { text-decoration: underline; }
 
 .menu-button {
@@ -177,16 +185,19 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .round-stamp { width: 112px; height: 112px; }
 .round-stamp text { font: 500 15px var(--sans); text-transform: uppercase; fill: currentColor; }
 
-/* ---------- Hero: phone = name on top, photo below ---------- */
+/* ---------- Hero ---------- */
 
-/* The hero stays on screen while its track scrolls past: story length x screens. */
+/*
+  My name, what I do, me, and one red field: the full stop, enlarged. Phones have
+  the name on top and the field below; wide screens have them side by side.
+  The hero stays on screen while its track scrolls past. `--pace` = screens of
+  scrolling per unit of story time (hero-story.ts), which is pinned for 2 units.
+*/
 .hero-track {
-  --screens: 3.4;
-  --pin: 0.8;
-  --aim: 0.35;
+  --pace: 0.8;
   position: relative;
   z-index: 1;
-  height: calc(100svh - var(--header) + var(--screens) * var(--pin) * 100svh);
+  height: calc((1 + 2 * var(--pace)) * 100svh);
 }
 .hero-track[data-story="off"] { height: auto; }
 
@@ -200,63 +211,60 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 .anchor { position: absolute; left: 0; }
 @media (max-height: 500px) { .hero-track { height: auto; } }
 @media (prefers-reduced-motion: reduce) { .hero-track { height: auto; } }
-#aim { position: absolute; top: calc(var(--screens) * var(--aim) * 100svh); }
 
 .hero {
-  --t: min(calc((100vw - 2 * var(--gutter)) / 424), calc(100svh / 760));
+  --photo: min(62svh, 134vw, 100svh - 288px);
+  --field: 41.5svh;
   position: sticky;
-  top: var(--header);
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100svh - var(--header));
+  top: 0;
+  height: 100svh;
+  min-height: 420px;
   overflow: clip;
 }
-.hero-copy { padding: 18px var(--gutter) 0; }
-.hero-title { position: relative; width: calc(424 * var(--t)); margin-top: 8px; }
+.hero-field { position: absolute; inset: var(--field) 0 0; background: var(--red); }
+
+/* His shadow falls to the lower left, onto the field and the paper. hero-view.ts draws the same one, and lets it follow the cursor. */
+.portrait { position: absolute; bottom: 0; left: calc(50vw - 0.334 * var(--photo)); width: calc(0.6676 * var(--photo)); height: var(--photo); }
+.portrait img { width: 100%; height: 100%; max-width: none; }
+.hero .portrait img { filter: drop-shadow(calc(-0.0947 * var(--photo)) calc(0.1452 * var(--photo)) calc(0.036 * var(--photo)) rgb(17 17 17 / 0.17)); }
+
+.hero-copy { position: absolute; top: 80px; left: 20px; }
 .hero h1 {
-  height: calc(294 * var(--t));
-  font-size: calc(99.5 * var(--t));
-  line-height: calc(151 * var(--t) / var(--title-stretch));
+  --cap: 0.8628em;
+  height: calc(var(--cap) * var(--title-stretch));
+  font-size: calc((100vw - 40px) / 3.86);
+  line-height: var(--cap);
   white-space: nowrap;
-  transform: scaleY(var(--title-stretch));
-  transform-origin: 0 0;
 }
-.name-dot { color: var(--red); }
-.hero-stamp { position: absolute; z-index: 2; top: calc(112 * var(--t)); right: calc(-8 * var(--t)); font-size: calc(16 * var(--t)); }
-.tagline { margin-top: 12px; color: var(--red); font-size: 25px; line-height: 1.3; }
-.tagline [aria-hidden] { font-size: 1.35em; line-height: 0; vertical-align: -0.06em; }
-.role { font-family: var(--mono); font-size: 14px; text-transform: uppercase; }
+.hero h1 { --title-stretch: 2; }
+.name { display: block; transform: scaleY(var(--title-stretch)); transform-origin: 0 0; }
+.name-dot { display: inline-block; color: var(--red); }
+.role { margin-top: 14px; font-size: 17px; font-weight: 500; }
 
 /* The canvas shows an exact copy from the first scroll on. Transparent, not hidden, so screen readers keep the text. */
-.hero[data-act="3d"] .hero-copy { opacity: 0; }
+.hero[data-act="3d"] :is(.hero-copy, .hero-field) { opacity: 0; }
 
-/* The box hugs the photo, so the shadow and the 3D relief can line up with it. */
-.portrait {
-  position: relative;
-  flex: 1 1 260px;
-  margin: 22px var(--gutter) 0;
-}
-.portrait img, .portrait-shadow { position: absolute; bottom: 0; left: 1%; aspect-ratio: 701 / 1050; height: min(100%, (100vw - 2 * var(--gutter)) * 1.4); }
-.portrait img { width: auto; max-width: none; filter: grayscale(1); }
-.portrait-shadow::before {
-  content: "";
-  position: absolute;
-  inset: -16.8% -25% -22.8% -15%;
-  background: url("/images/portrait-shadow.png") 0 0 / 100% 100%;
-  opacity: 0.2;
-  transform: translateX(-10%);
-}
 /* Fixed, so the bullet can leave the hero and lead on to the next section. */
-.hero-canvas { position: fixed; z-index: 4; top: var(--header); left: 0; width: 100%; height: calc(100lvh - var(--header)); pointer-events: none; }
+.hero-canvas { position: fixed; z-index: 4; top: 0; left: 0; width: 100%; height: 100lvh; pointer-events: none; }
 @media (max-height: 500px), (prefers-reduced-motion: reduce) {
-  .hero-canvas { position: absolute; top: 0; height: 100%; }
+  .hero-canvas { position: absolute; height: 100%; }
 }
-.hero[data-scene="ready"] :is(.portrait img, .portrait-shadow) { opacity: 0; }
+.hero[data-scene="ready"] .portrait img { opacity: 0; }
 
-.scroll-cue { position: absolute; z-index: 5; right: var(--gutter); bottom: 34px; display: grid; justify-items: end; gap: 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
-.scroll-cue > span { display: inline-flex; align-items: center; }
-.crosshair { width: 30px; height: 30px; }
-.hero-border { position: relative; z-index: 2; flex: none; height: 20px; background: var(--ink); }
+.scroll-cue { position: absolute; z-index: 5; bottom: 6px; left: 8px; display: grid; place-items: center; width: 44px; height: 52px; color: var(--paper); }
+.scroll-cue svg { width: 15px; height: 22px; }
+
+/* The entrance: the field opens, he steps in, and the red full stop lands last. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-field { animation: field-in 0.8s cubic-bezier(0.7, 0, 0.15, 1) both; transform-origin: 50% 100%; }
+  .hero .portrait img { animation: step-in 0.95s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .name-dot { animation: drop 0.42s 1.2s cubic-bezier(0.6, 0, 0.9, 0.5) both; }
+  .name { animation: thud 0.26s 1.62s ease-out; }
+}
+@keyframes field-in { from { transform: scale(var(--from-x, 1), var(--from-y, 0)); } }
+@keyframes step-in { from { transform: translateY(104%); } }
+@keyframes drop { from { transform: translateY(-60svh); } }
+@keyframes thud { 35% { transform: translateY(5px) scaleY(calc(var(--title-stretch) * 0.985)); } }
 
 /* ---------- About and skills ---------- */
 
@@ -393,22 +401,19 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 
 @media (min-width: 900px) {
   .logo { font-size: calc(17 * var(--h)); }
-  .nav { position: absolute; left: 48%; display: flex; gap: calc(20 * var(--u)); }
-  .nav a, .menu-button { font-size: clamp(12px, 9.2 * var(--h), 18px); }
+  .nav { display: flex; gap: calc(20 * var(--u)); margin-left: auto; }
+  body > .header .menu-button { display: none; }
+  .nav a { font-size: clamp(15px, 9.6 * var(--h), 19px); }
 
-  .hero-track { --screens: 4.4; }
-  .hero { --t: var(--h); display: block; height: calc(100svh - var(--header)); min-height: 0; }
-  .hero-copy { padding-top: calc(26 * var(--h)); }
-  .hero .label { font-size: clamp(11px, 9.4 * var(--h), 18px); }
-  .hero-title { margin-top: calc(9 * var(--h)); }
-  .hero-stamp { top: calc(116 * var(--h)); right: calc(-43 * var(--h)); }
-  .tagline { margin-top: calc(16 * var(--h)); font-size: calc(23.5 * var(--h)); }
-  .role { margin-top: calc(1 * var(--h)); font-size: clamp(12px, 13.6 * var(--h), 28px); }
-  .portrait { position: absolute; right: 8.8%; bottom: calc(30 * var(--h)); width: calc(262 * var(--h)); height: calc(395 * var(--h)); margin: 0; }
-  .portrait img, .portrait-shadow { left: 0; height: 100%; }
-  .scroll-cue { bottom: calc(56 * var(--h)); font-size: clamp(11px, 9.2 * var(--h), 18px); }
-  .crosshair { width: calc(25 * var(--h)); height: calc(25 * var(--h)); }
-  .hero-border { position: absolute; inset: auto 0 0; height: calc(30 * var(--h)); }
+  .hero-track { --pace: 1; }
+  .hero { --photo: min(88.6svh, 56vw); --field: 60vw; }
+  .hero-field { inset: 0 0 0 var(--field); --from-x: 0; --from-y: 1; transform-origin: 100% 50%; }
+  .portrait { left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }
+  .hero-copy { top: 50%; left: var(--gutter); translate: 0 calc(-50% - 3svh); }
+  .hero h1 { --title-stretch: 1.6; font-size: min(11.5vw, 21svh); }
+  .role { margin-top: 22px; font-size: clamp(16px, 1.32vw, 24px); }
+  .scroll-cue { bottom: 4svh; left: calc(var(--gutter) - 14px); color: var(--ink); }
+  .scroll-cue svg { width: 17px; height: 25px; }
 
   /* One screen: the manifesto on the left, what it is made with on the right. */
   .about { display: grid; grid-template-columns: calc(410 * var(--u)) 1fr; padding-block: calc(34 * var(--u)) calc(44 * var(--u)); }

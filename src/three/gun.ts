@@ -41,7 +41,7 @@ function burstTexture() {
 
 const RED = "#c4221e";
 const SHOT = TIME.shot;
-const slide = curve([[SHOT, 0], [SHOT + 0.007, 1], [SHOT + 0.016, 1], [SHOT + 0.034, 0]]);
+const slide = curve([[SHOT, 0], [SHOT + 0.025, 1], [SHOT + 0.06, 1], [SHOT + 0.13, 0]]);
 
 /** The pistol with casing, flash and smoke. One unit is a millimetre, the muzzle is the origin, and it points left. */
 export function createGun(brass: BrassMaterials, steel: Texture) {
@@ -85,11 +85,11 @@ export function createGun(brass: BrassMaterials, steel: Texture) {
       pistol.group.position.x = kick * 7;
       pistol.recoil = slide(t)[0];
 
-      const c = (t - SHOT - 0.004) / 0.1;
+      const c = (t - SHOT - 0.015) / 0.36;
       casing.visible = c > 0 && c < 1;
       casing.position.set(93 + 70 * c, 8 + 235 * c - 420 * c * c, 12 + 62 * c);
       casing.rotation.set(c * 5 + 0.2, -c * 2.4, Math.PI / 2 - c * 11);
-      const puff = ramp(t, SHOT + 0.004, SHOT + 0.03);
+      const puff = ramp(t, SHOT + 0.015, SHOT + 0.11);
       smoke.mesh.visible = puff > 0;
       smoke.uniforms.opacity.value = puff * 0.8;
       smoke.uniforms.time.value = time;

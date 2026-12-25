@@ -68,9 +68,9 @@ export function contentScroll() {
 
 /**
  * The bullet's way through About, Work and Contact, taken from where the real
- * elements are. All page effects are worked out from how far it has come.
+ * elements are. `startScroll` = scroll position at which it leaves the hero. All page effects are worked out from how far it has come.
  */
-export function createPagePath(start: Point, storyLength: number, bulletLength: number, storyExtra = 0) {
+export function createPagePath(start: Point, startScroll: number, bulletLength: number) {
   const all = <T extends Element = HTMLElement>(selector: string) => [...document.querySelectorAll<T & HTMLElement>(selector)];
   const [hold] = all(".hold");
   const [about] = all(".about");
@@ -204,7 +204,7 @@ export function createPagePath(start: Point, storyLength: number, bulletLength: 
     const content = y - share * view;
     return content <= from ? content : content + extra;
   };
-  const marks: { distance: number; scroll: number; y: number }[] = [{ distance: 0, scroll: storyLength * ((wide ? 0.937 : 0.955) + storyExtra), y: start[1] }];
+  const marks: { distance: number; scroll: number; y: number }[] = [{ distance: 0, scroll: startScroll, y: start[1] }];
   const mark = (point: Point, scroll: number) => {
     const distance = route.find(point, marks[marks.length - 1].distance);
     marks.push({ distance, scroll, y: point[1] });

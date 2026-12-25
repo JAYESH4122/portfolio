@@ -1,42 +1,23 @@
-import type { CSSProperties } from "react";
-import { site, STORY_MODE } from "@/config/site";
-import { EXTRA } from "@/story/pace";
+import { site } from "@/config/site";
 import { HeroScene } from "./HeroScene";
-import { Arrow, Crosshair } from "./Icons";
 import { Portrait } from "./Portrait";
-import { Stamp } from "./Stamp";
 
-/** The share of the story in which the hero is pinned (globals.css), and the hold before the shot. */
-const PIN = 0.8;
-const AIM = 0.35;
-const round = (value: number) => Math.round(value * 1000) / 1000;
-
+/** My name, what I do, and me. The red field is the full stop, enlarged: the story draws it back together. */
 export function Hero() {
-  const aiming = STORY_MODE === "shot";
   return (
-    <div className="hero-track" style={{ "--pin": round(PIN + EXTRA), "--aim": round(AIM + EXTRA) } as CSSProperties}>
+    <div className="hero-track">
       <section className="hero" id="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="label">01 / Hero — Standby</p>
-          <div className="hero-title">
-            <h1 id="hero-title">
-              <span>Jayesh<span className="name-dot">.</span>PJ </span>
-              <span>Portfolio</span>
-            </h1>
-            <Stamp className="hero-stamp" lines={["Full-stack", "developer"]} note={site.availability} />
-          </div>
-          <p className="tagline"><span aria-hidden="true">+ </span>{site.tagline}</p>
-          <p className="role">{site.role} • {site.location}</p>
-        </div>
+        <div className="hero-field" aria-hidden="true" />
         <Portrait />
+        <div className="hero-copy">
+          <h1 id="hero-title"><span className="name">Jayesh<span className="name-dot">.</span>PJ</span></h1>
+          <p className="role">{site.role}</p>
+        </div>
         <HeroScene />
-        <a className="scroll-cue" href="#aim">
-          {aiming && <Crosshair />}
-          <span>{aiming ? "Scroll to aim" : "Scroll down"} <Arrow down /></span>
+        <a className="scroll-cue" href="#about" aria-label="Scroll down">
+          <svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1v23M1 16l8 8 8-8" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
         </a>
-        <div className="hero-border" aria-hidden="true" />
       </section>
-      <div id="aim" />
       <noscript>
         <style>{".hero-track { height: auto; }"}</style>
       </noscript>

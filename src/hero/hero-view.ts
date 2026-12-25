@@ -1,0 +1,551 @@
+import {
+  DirectionalLight, Group, MathUtils, Mesh, PlaneGeometry, Scene, ShadowMaterial, SphereGeometry, Vector3, type MeshBasicMaterial, type MeshStandardMaterial, type WebGLRenderer,
+} from "three";
+import type { StoryMode } from "@/config/site";
+import { moveAnchors } from "@/story/anchors";
+import { TIME, unitOf, type createHeroStory } from "@/story/hero-story";
+import { contentScroll, createPagePath, type PagePath } from "@/story/page-path";
+import { createSmoke } from "@/three/air";
+import { createBullet, dipTip, loadBrass } from "@/three/brass";
+import { createGun, createLaser } from "@/three/gun";
+import { createHeadline } from "@/three/headline";
+import { createInk } from "@/three/ink";
+import { createLetter, measureLetters, type Letter } from "@/three/letters";
+import { curve, ramp, type V3 } from "@/three/motion";
+import { createPageFlight } from "@/three/page-flight";
+import { paintText } from "@/three/paint";
+import type { View } from "@/three/stage";
+import { createKeyLight, createStudio, KEY } from "@/three/studio";
+import { WindowCamera } from "@/three/window-camera";
+import { createAssembly } from "./assembly";
+import { createBreak, LOOSE } from "./break";
+import { createCamera } from "./camera";
+import { createField } from "./field";
+import { FINGERS, loadFrames, PHOTO } from "./frames";
+import { createPerson } from "./person";
+import { createPierce } from "./pierce";
+import { createRedDot } from "./red-dot";
+import { createRipple } from "./ripple";
+import { frameAt } from "./timing";
+
+const { clamp, damp, lerp } = MathUtils;
+/** Letter size, in CSS pixels, that the letters' depth was set for. */
+const DESIGN_SIZE = 173.9;
+/** Counted from the first J. */
+const FULL_STOP = 6;
+const RED = "#c4221e";
+/** How dark shadows are. globals.css has the same number for the still hero. */
+const SHADE = 0.17;
+/** Below this line of the photos there is only filler. It stays under the edge of the hero. */
+const JACKET_ENDS = 925;
+/** How far his hand reaches to the left in any photo, and the top of his cap. */
+const REACH = { left: -132, top: -38 };
+/** He comes a little closer while he turns. */
+const CLOSER = 1.05;
+/** On a phone he also steps down while the camera leaves him, in screens. */
+const SINK = 0.3;
+/** In millimetres from the muzzle: where the dot lands in the open chamber, and the edge of the slide that pushes it in. */
+const CHAMBER = { x: 128, y: 8.4 };
+const BREECH = 109;
+const DOT = 9.6;
+
+/**
+ * One continuous shot. At story time 0 the canvas shows exactly what the HTML
+ * shows; from there everything is worked out from the scroll position.
+ */
+export async function createHeroView(
+  hero: HTMLElement,
+  canvas: HTMLCanvasElement,
+  renderer: WebGLRenderer,
+  story: ReturnType<typeof createHeroStory>,
+  mode: StoryMode,
+): Promise<View> {
+  const { state } = story;
+  const find = <T extends HTMLElement>(selector: string, root: ParentNode = hero) => root.querySelector<T>(selector)!;
+  const title = find("h1");
+  const photo = find<HTMLImageElement>(".portrait img");
+  const about = find("#about-title", document);
+  const header = find("header", document);
+  const phonePhotos = window.innerWidth < 900;
+  // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
+  const frames = loadFrames(phonePhotos);
+  const paper = new Mesh(new PlaneGeometry(9000, 9000), new ShadowMaterial({ color: "#111111", depthWrite: false }));
+  const [brass, person] = await Promise.all([
+    loadBrass(),
+    createPerson(photo, frames, paper.material),
+    document.fonts.ready,
+    // Nothing is measured while the entrance is still playing.
+    Promise.allSettled(hero.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  ]);
+  const warm = createStudio(renderer);
+  const neutral = createStudio(renderer, true);
+
+  const scene = new Scene();
+  scene.environment = warm;
+  const camera = new WindowCamera();
+  const pageCamera = new WindowCamera();
+
+  // Things that stay the same at every size.
+  const key = createKeyLight(1400, 900);
+  key.shadow.radius = 10;
+  const fill = new DirectionalLight("#ffffff", 1.5);
+  fill.position.set(1, 0.15, 0.55);
+  paper.receiveShadow = true;
+  paper.renderOrder = -4;
+  const field = createField(RED);
+  const laser = createLaser();
+  const gun = mode === "shot" ? createGun(brass, neutral) : null;
+  const assembly = gun && createAssembly(gun, phonePhotos);
+  const dot = createRedDot(laser.red);
+  const ripple = createRipple();
+  const flyer = new Group();
+  const body = gun ? createBullet(brass) : new Mesh(new SphereGeometry(0.62, 48, 32), laser.red);
+  if (gun) {
+    body.geometry.translate(0, -1.55, 0);
+    body.castShadow = body.receiveShadow = true;
+    dipTip(body.geometry, (body.material as MeshStandardMaterial).color);
+  }
+  const trail = createSmoke(1);
+  trail.mesh.scale.set(9, 2.6, 1);
+  trail.mesh.position.x = -1.45;
+  flyer.add(body, ...(gun ? [trail.mesh] : []));
+  flyer.traverse((part) => part.layers.enable(LOOSE));
+  [key, fill].forEach((light) => light.layers.enable(LOOSE));
+  scene.add(key, key.target, fill, paper, field.mesh, person.mesh, laser.group, flyer, dot.mesh);
+  if (gun && assembly) scene.add(gun.group, assembly.group);
+  const flightScene = createPageFlight(body as Mesh<never, MeshBasicMaterial>, !!gun, warm);
+
+  /** Everything that is measured from the page, rebuilt when its size changes. */
+  const build = () => {
+    const phone = window.innerWidth < 900;
+    const { width, height } = canvas.getBoundingClientRect();
+    const box = hero.getBoundingClientRect();
+    const page = (left: number, top: number): [number, number] => [left - box.left - width / 2, height / 2 - (top - box.top)];
+    const distance = (1500 * height) / (phone ? 788 : 820);
+    camera.setSize(width, height, distance);
+    pageCamera.setSize(width, height, distance);
+
+    // --- The name.
+    const fontSize = parseFloat(getComputedStyle(title).fontSize);
+    const unit = fontSize / DESIGN_SIZE;
+    const depth = 62.6 * unit;
+    const ink = createInk(neutral, brass.casing.roughnessMap!, fontSize);
+    const dotInk = ink.clone(0.9, 0.6, "#b2241f", RED);
+    const letters: Letter[] = measureLetters(title).map((item) => {
+      const letter = createLetter(item, fontSize, depth, (item.char === "." ? dotInk : ink).material);
+      const [x, y] = page(letter.x, letter.y);
+      return { ...letter, x, y };
+    });
+    const black = letters.filter((_, i) => i !== FULL_STOP);
+    const words = {
+      left: Math.min(...black.map((l) => l.x - l.width / 2)),
+      right: Math.max(...black.map((l) => l.x + l.width / 2)),
+      top: Math.max(...black.map((l) => l.y + l.height / 2)),
+      bottom: Math.min(...black.map((l) => l.y - l.height / 2)),
+    };
+    const tall = words.top - words.bottom;
+    const role = paintText(renderer, find(".role"), page);
+
+    // --- Him. Browsers snap images to whole device pixels, so do the same to stay aligned.
+    const snap = (value: number) => Math.round(value * window.devicePixelRatio) / window.devicePixelRatio;
+    const rect = photo.getBoundingClientRect();
+    const [x, y] = page(snap(rect.left), snap(rect.top));
+    const rest = { x, y, size: (snap(rect.bottom) - snap(rect.top)) / PHOTO.height };
+    const wall = 0.11 * PHOTO.height * rest.size;
+    const size = rest.size * CLOSER;
+    // Wide enough to the right that the raised hand stays in the picture and clear of the name.
+    const clear = phone ? 10 - width / 2 : words.right + 0.03 * width;
+    const turned = {
+      size,
+      x: Math.max(rest.x - 0.02 * PHOTO.width * size, clear - REACH.left * size),
+      y: height / 2 - box.height + JACKET_ENDS * size,
+    };
+
+    // --- The red field and the full stop it becomes.
+    const area = find(".hero-field").getBoundingClientRect();
+    const [left, top] = page(area.left, area.top);
+    const stop = letters[FULL_STOP];
+    const over = 0.12 * width;
+    field.place(
+      // Past the edges of the screen, so none of them shows when the camera moves.
+      { left: phone ? left - over : left, top: phone ? top : top + over, right: left + area.width + over, bottom: top - area.height - over },
+      { left: stop.x - stop.width / 2, right: stop.x + stop.width / 2, top: stop.y + stop.height / 2, bottom: stop.y - stop.height / 2 },
+      wall + 0.5, distance, phone,
+    );
+
+    // --- The bullet's line: high in the letters, where it comes out between their strokes.
+    const mm = (tall / 205) * (phone ? 1.24 : 1.12);
+    const calibre = 8.9 * mm;
+    const line = { y: words.bottom + 0.7 * tall, z: 0.22 * calibre };
+    const first = letters[0];
+    const hit = first.x + first.width / 2;
+    const fire = words.right + tall * (phone ? 0.24 : 0.34);
+    const flight = curve([
+      [TIME.shot, fire - 2 * mm], [TIME.shot + 0.05, lerp(fire, words.right, 0.7)], [TIME.hit, hit], [TIME.pin, hit - 0.8 * tall], [TIME.pin + 0.2, hit - 1.5 * tall],
+    ]);
+    const bullet = (t: number) => flight(t)[0];
+    const path = createCamera({
+      phone, width, height, hero: box.height, distance, words, mm, line, bullet,
+      person: { left: turned.x + REACH.left * size, top: turned.y - REACH.top * size - (phone ? SINK * box.height : 0) },
+    });
+    const pieceInk = ink.clone(0.75, 0.95);
+    pieceInk.solid = 1;
+    const pierce = createPierce(letters.filter((_, i) => i > 0 && i !== FULL_STOP), line.y, line.z, calibre, pieceInk.material);
+    const broken = createBreak(first, depth, pieceInk.material, line.y, phone ? 34 : 46);
+    const group = new Group().add(...letters.map(({ mesh }) => mesh), role, pierce.group, broken.group);
+    scene.add(group);
+
+    const muzzle = {
+      build: new Vector3(path.spot.x, path.spot.y, line.z),
+      fire: new Vector3(path.fire.x, path.fire.y, line.z),
+    };
+    assembly?.place(letters, muzzle.build, mm, -depth, words);
+    dot.mesh.material = dotInk.material;
+    paper.position.z = -wall;
+    gun?.group.scale.setScalar(mm);
+    flyer.scale.setScalar(calibre);
+    key.shadow.mapSize.setScalar(phone ? 1536 : 2048);
+
+    // --- The ripple: from his fingers over the name. The letters answer from right to left.
+    const fingers = new Vector3(turned.x + FINGERS.x * size, turned.y - FINGERS.y * size, 0);
+    const middle = new Vector3((words.left + words.right) / 2, (words.top + words.bottom) / 2, 0);
+    ripple.place(fingers, middle, 0.16 * tall);
+    const range = Math.max(...letters.map((l) => Math.hypot(l.x - fingers.x, l.y - fingers.y))) + 0.4 * tall;
+    const [begin, end] = TIME.ripple;
+    const answers = letters.map((l) => {
+      const share = phone ? 0.3 + (0.6 * (words.right - l.x)) / (words.right - words.left) : Math.hypot(l.x - fingers.x, l.y - fingers.y) / range;
+      return begin + (end - begin) * share;
+    });
+
+    // --- Where it all ends: the headline of About.
+    const headline = createHeadline(about, ink, neutral, distance);
+    const lines = [...about.children];
+    const range2 = document.createRange();
+    const edge = Math.max(...lines.map((element) => { range2.selectNodeContents(element); return range2.getBoundingClientRect().right; }));
+    const last = about.lastElementChild!.getBoundingClientRect();
+    const nav = header.querySelector(".nav")?.getBoundingClientRect();
+    return {
+      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, pierce, broken, muzzle, range, answers, headline,
+      stop, heroHeight: box.height,
+      nav: nav && nav.width ? page(nav.left, nav.top + nav.height / 2) : null,
+      /** Where the bullet passes the finished headline, in document pixels. */
+      beside: [phone ? width - 26 : Math.min(edge + 0.03 * width, width - 40), (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
+      bulletLength: phone ? 44 : 64,
+      dispose() {
+        scene.remove(group);
+        letters.forEach(({ mesh }) => mesh.geometry.dispose());
+        role.geometry.dispose();
+        role.material.map?.dispose();
+        role.material.dispose();
+        pierce.dispose();
+        broken.dispose();
+        headline.dispose();
+        [ink, dotInk, pieceInk].forEach(({ material }) => material.dispose());
+        ink.disposeMap();
+      },
+    };
+  };
+  let set = build();
+  await renderer.compileAsync(scene, camera);
+  await renderer.compileAsync(set.headline.scene, pageCamera);
+
+  // --- The rest of the page: measured again whenever it changes its height.
+  const track = hero.parentElement!;
+  const main = hero.closest("main")!;
+  const hold = find(".hold", main);
+  let page: PagePath | null = null;
+  let restoreAnchors = () => {};
+  let stale = true;
+  let arrived = false;
+  const observer = new ResizeObserver(() => (stale = true));
+  observer.observe(main);
+  const measurePage = () => {
+    stale = false;
+    page?.clear();
+    restoreAnchors();
+    restoreAnchors = () => {};
+    page = null;
+    if (!state.playing) return;
+    page = createPagePath(set.beside, unitOf(track, hero) * (TIME.page + 0.04), set.bulletLength * (gun ? 1 : 0.4));
+    if (page.anchors.about > 0) restoreAnchors = moveAnchors(hold, page.anchors);
+    if (arrived) story.refresh();
+    // A link from another page has jumped before the markers were in place.
+    else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+    arrived = true;
+  };
+
+  // The cursor carries the light: at rest, his shadow answers it. Nothing else moves.
+  const pointer = { x: 0, y: 0 };
+  const eased = { x: 0, y: 0 };
+  const move = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = 1 - (event.clientY / window.innerHeight) * 2;
+  };
+  const leave = () => {
+    pointer.x = pointer.y = 0;
+  };
+  window.addEventListener("pointermove", move, { passive: true });
+  document.documentElement.addEventListener("pointerleave", leave);
+
+  let before = 0;
+  let since = 100;
+  let sinceHit = 100;
+  let size = "";
+  let last = "";
+  /** Everything a frame of the page part depends on. */
+  const moment = () => `${window.scrollY} ${state.scroll.toFixed(2)} ${state.now}`;
+  const point = new Vector3();
+  const from = new Vector3();
+  const target = new Vector3();
+  const muzzle = new Vector3();
+  const way = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+
+  /** The dot: out of the name in one curve, down into the chamber, and in with the slide. */
+  const moveDot = (t: number, closed: number) => {
+    const { stop, mm, tall, depth, calibre, dotInk } = set;
+    const [leaves, lands] = gun ? TIME.dot : TIME.dotAlone;
+    dot.mesh.visible = t >= leaves && (gun ? closed < 0.98 : t < TIME.shot);
+    if (!dot.mesh.visible) return;
+    const p = clamp((t - leaves) / (lands - leaves), 0, 1);
+    const e = p * p * (2.2 - 1.2 * p);
+    const small = gun ? DOT * mm : 1.24 * calibre;
+    const [a, b, c, d] = way;
+    a.set(stop.x, stop.y, -depth / 2);
+    if (gun) d.set(muzzle.x + CHAMBER.x * mm, muzzle.y + CHAMBER.y * mm, muzzle.z);
+    else d.copy(muzzle);
+    b.set(a.x + (d.x - a.x) * 0.12, a.y + 0.75 * tall, 0.6 * tall);
+    c.set(d.x, d.y + (gun ? 100 * mm : 0.4 * tall), d.z + 24 * mm);
+    const u = 1 - e;
+    dot.mesh.position.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * e).addScaledVector(c, 3 * u * e * e).addScaledVector(d, e * e * e);
+    const shrink = ramp(p, 0.05, 0.75);
+    dot.mesh.scale.set(lerp(stop.width, small, shrink), lerp(stop.height, small, shrink), lerp(depth, small, shrink));
+    dot.round = ramp(p, 0.05, 0.6);
+    if (gun && p === 1) {
+      // The breech of the closing slide takes it along into the barrel.
+      dot.mesh.position.x = muzzle.x + Math.min(CHAMBER.x, BREECH + gun.pistol.travel * (1 - closed) - DOT / 2) * mm;
+    }
+    // Without a pistol it arrives as the plain red that flies on from here.
+    if (!gun) dotInk.solid = 1 - ramp(p, 0.5, 1);
+  };
+
+  return {
+    element: canvas,
+    resize({ width, height }) {
+      const next = `${width}x${height}x${hero.offsetHeight}`;
+      if (next === size) return;
+      if (size) {
+        set.dispose();
+        set = build();
+        stale = true;
+      }
+      size = next;
+    },
+    render(_renderer, time, delta) {
+      const t = state.now;
+      if (stale) measurePage();
+      // The canvas stays put when the hero is let go, so its picture is lifted along with it.
+      const top = canvas.getBoundingClientRect().top;
+      const lift = Math.max(0, top - hero.getBoundingClientRect().top);
+      const onPage = (left: number, y: number): [number, number] => [left - set.box.left - set.width / 2, set.height / 2 - (y - top)];
+
+      // --- The page after the hero: dividers, lists, cards and the full stop follow the bullet.
+      const along = page ? page.distance(state.scroll) : 0;
+      page?.update(along);
+      const drawFlight = () => {
+        if (!page || t < TIME.page) return;
+        const moved = contentScroll();
+        flightScene.update(page, along, set.bulletLength, (x, y) => onPage(x, y - moved), set.distance);
+        renderer.setScissor(0, 0, set.width, set.height);
+        renderer.clearDepth();
+        renderer.shadowMap.autoUpdate = true;
+        renderer.render(flightScene.scene, pageCamera);
+      };
+      last = moment();
+      if (t >= TIME.end && lift >= set.heroHeight) {
+        set.headline.show();
+        drawFlight();
+        return;
+      }
+      const { letters, line, mm, tall, calibre, broken, pierce, headline, width, height, distance, rest, turned, bullet } = set;
+
+      // One flash per pass, forwards only, and never when a link jumps straight past it.
+      const passed = (cue: number) => before < cue && t >= cue && t - before < 0.25;
+      since = passed(TIME.shot) ? 0 : since + delta;
+      sinceHit = passed(TIME.hit) ? 0 : sinceHit + delta;
+      before = t;
+
+      // Until the first scroll the name is the real text; the letters then start as its exact copy.
+      const act = t > 0.004 ? "3d" : "page";
+      if (hero.dataset.act !== act) hero.dataset.act = act;
+
+      // --- Camera: only the path, the recoil and the hit.
+      const kick = gun ? gun.update(t, since, time) : 0;
+      const jolt = Math.exp(-sinceHit * 8) * Math.sin(sinceHit * 18);
+      const pose = set.path.pose(t);
+      camera.look(kick * 14, jolt * 7 - kick * 8, pose.slice(0, 3) as V3, pose.slice(3, 6) as V3, pose[6] + jolt * 0.005, lift);
+
+      // --- Him, in front of the field. His shadow falls away from the cursor.
+      const here = t < TIME.gone;
+      person.mesh.visible = here;
+      if (here) {
+        const calm = 1 - ramp(t, TIME.turn[0], TIME.turn[1]);
+        const wake = Math.min(time / 3, 1);
+        eased.x = damp(eased.x, pointer.x, 2.2, delta);
+        eased.y = damp(eased.y, pointer.y, 2.2, delta);
+        const light = { x: (eased.x * 0.42 + Math.sin(time * 0.5) * 0.05 * wake) * calm, y: (eased.y * 0.3 + Math.sin(time * 0.37) * 0.04 * wake) * calm };
+        person.show(frameAt(t, phonePhotos));
+        const go = ramp(t, TIME.turn[0], 0.15);
+        const mix = (key: "x" | "y" | "size") => lerp(rest[key], turned[key], go);
+        person.place(mix("x"), mix("y") - (set.phone ? SINK * set.heroHeight * ramp(t, TIME.leave[0], TIME.leave[1]) : 0), mix("size"), set.wall, light);
+      }
+      person.shadow = here ? SHADE * (1 - ramp(t, TIME.leave[1] - 0.09, TIME.leave[1])) : 0;
+
+      // --- The red field: from behind him into the name. From there on it is the full stop.
+      const drawn = clamp((t - TIME.field[0]) / (TIME.field[1] - TIME.field[0]), 0, 1);
+      const rect = field.update(drawn, camera.position);
+      // From 0.87 on it has left the wall, and the wall gets its shadow back.
+      person.clean(field.mesh, drawn < 0.87 ? ramp(drawn, 0.05, 0.45) : 0);
+      field.mesh.visible = drawn < 1;
+      const [nx, ny] = set.nav ?? [0, 0];
+      const tone = set.nav && t < TIME.pin && nx > rect.left && nx < rect.right && ny < rect.top && ny > rect.bottom ? "red" : "paper";
+      if (header.dataset.tone !== tone) header.dataset.tone = tone;
+      // The letters pass under the menu when the hero is let go.
+      const paperBar = t > TIME.pin;
+      if (paperBar !== "paper" in header.dataset) {
+        if (paperBar) header.dataset.paper = "";
+        else delete header.dataset.paper;
+      }
+
+      // --- Letters: thickness, one tremble as the ripple goes by, and another as the bullet goes through.
+      const solid = ramp(t, ...TIME.solid);
+      const settled = ramp(t, TIME.field[1], TIME.field[1] + 0.12);
+      set.ink.solid = solid;
+      // The full stop stays flat until the field has landed on it, so nothing jumps.
+      set.dotInk.solid = settled;
+      paper.material.opacity = SHADE * solid;
+      const flight = bullet(t);
+      const flying = t > TIME.shot;
+      letters.forEach((letter, i) => {
+        const s = (t - set.answers[i]) / 0.12;
+        const answer = s > 0 && s < 1.2 ? Math.sin(s * 15) * Math.exp(-s * 3.6) * (1 - ramp(s, 0.8, 1.2)) : 0;
+        const near = flying && t < TIME.pin ? Math.exp(-(((flight - letter.x) / (0.3 * tall)) ** 2)) * Math.sin(t * 210 + i) : 0;
+        letter.mesh.position.set(letter.x, letter.y, answer * 0.02 * tall);
+        letter.mesh.rotation.set(answer * 0.05 + near * 0.008, answer * 0.075 + near * 0.014, near * 0.006);
+        letter.mesh.scale.z = Math.max(i === FULL_STOP ? settled : solid, 0.0001);
+        letter.mesh.visible = act === "3d";
+      });
+      const [leaves] = gun ? TIME.dot : TIME.dotAlone;
+      if (t >= leaves) letters[FULL_STOP].mesh.visible = false;
+      set.role.material.opacity = 1 - ramp(t, TIME.field[0] - 0.02, TIME.field[0] + 0.08);
+      set.role.visible = act === "3d" && set.role.material.opacity > 0;
+
+      // --- The pistol: never while he is there.
+      muzzle.lerpVectors(set.muzzle.build, set.muzzle.fire, ramp(t, ...TIME.load));
+      const built = t >= TIME.build[1];
+      const closed = ramp(t, ...TIME.close);
+      if (gun && assembly) {
+        assembly.group.visible = !here && t > TIME.build[0] && !built;
+        if (assembly.group.visible) assembly.update(t, muzzle, mm);
+        // By the time it is hidden, the camera has left it behind.
+        gun.group.visible = !here && built && t < TIME.shot + 0.3;
+        gun.group.position.copy(muzzle);
+        if (t < TIME.shot) gun.pistol.recoil = 1 - closed;
+        from.copy(gun.laserFrom).multiplyScalar(mm).add(muzzle);
+      } else from.copy(muzzle);
+      moveDot(t, closed);
+
+      // --- The laser rests on the last letter. In the hold everything stops; only the laser is never quite still.
+      const mark = letters[letters.length - 1];
+      target.set(mark.x + mark.width / 2 + 0.5, line.y - 4 * mm + (Math.sin(time * 1.7) * 1.4 + Math.sin(time * 4.1) * 0.5) * mm, line.z + Math.sin(time * 1.13) * 0.8 * mm);
+      const reach = clamp((t - TIME.laser[0]) / (TIME.laser[1] - TIME.laser[0]), 0, 1);
+      laser.update(from, target, t < TIME.shot ? reach : 0, mm / 1.29);
+
+      // --- The bullet: through the name, then down with the pieces.
+      const tip = flight - 1.55 * calibre;
+      pierce.update(tip, flying);
+      flyer.visible = (gun ? flying : t >= TIME.shot) && t < TIME.page;
+      point.set(flight, line.y, line.z);
+      const drop = ramp(t, TIME.pin - 0.04, TIME.page - 0.06);
+      if (drop > 0) {
+        // A place on screen, turned into a point in front of the moving camera.
+        const [bx, by] = onPage(set.beside[0], set.beside[1] - window.scrollY);
+        const far = (distance * calibre * 3.1) / set.bulletLength;
+        target.set(bx / (width / 2), by / (height / 2), 0.5).unproject(camera).sub(camera.position).normalize();
+        const straight = point.set(0, 0, -1).applyQuaternion(camera.quaternion).dot(target);
+        target.multiplyScalar(far / straight).add(camera.position);
+        point.set(flight, line.y, line.z).lerp(target, drop);
+      }
+      flyer.position.copy(point);
+      flyer.rotation.set(0, 0, Math.PI + (Math.PI / 2) * ramp(t, TIME.pin - 0.04, TIME.pin + 0.36));
+      if (gun) body.rotation.set(0, flight / (2.2 * calibre) + t * 7, -Math.PI / 2, "ZYX");
+      trail.uniforms.opacity.value = 0.9 * ramp(t, TIME.shot + 0.08, TIME.shot + 0.2);
+      trail.uniforms.time.value = time * 0.6 + t * 5;
+
+      // --- The first J breaks; its pieces become the headline of About.
+      broken.update(t, (i) => headline.progress(i, t));
+      if (broken.group.visible) letters[0].mesh.visible = false;
+
+      // --- Shadows are drawn where the camera looks, as sharp as its distance allows.
+      const focus = camera.position.distanceTo(target.set(pose[3], pose[4], pose[5]));
+      const spread = Math.max(0.6 * tall, focus * 0.72 * Math.max(1, width / height / 1.75));
+      key.target.position.copy(target);
+      key.position.copy(KEY).multiplyScalar(distance).add(target);
+      const lens = key.shadow.camera;
+      lens.left = lens.bottom = -spread;
+      lens.right = lens.top = spread;
+      lens.near = distance * 0.3;
+      lens.far = distance * 2;
+      lens.updateProjectionMatrix();
+
+      // --- First the hero, down to its lower edge ...
+      const edge = Math.max(0, Math.round(set.heroHeight - lift));
+      renderer.setViewport(0, 0, width, height);
+      renderer.shadowMap.autoUpdate = t > 0.004;
+      if (edge > 0) {
+        renderer.setScissor(0, height - edge, width, edge);
+        renderer.render(scene, camera);
+        const s = (t - TIME.ripple[0]) / (TIME.ripple[1] - TIME.ripple[0]);
+        // The ripple becomes visible just outside the hand and fades at the first letter.
+        if (s > 0 && s < 1) ripple.draw(renderer, camera, set.range * s, ramp(s, 0.02, 0.1) * (1 - ramp(s, 0.72, 1)));
+      }
+      // ... then what falls past it ...
+      const past = Math.min(height - edge, height * ramp(t, TIME.pin - 0.08, TIME.pin + 0.2));
+      if (past >= 1) {
+        renderer.setScissor(0, height - edge - past, width, past);
+        renderer.shadowMap.autoUpdate = false;
+        camera.layers.set(LOOSE);
+        renderer.render(scene, camera);
+        camera.layers.set(0);
+      }
+      // ... and then the headline it turns into.
+      headline.update(t, onPage, (i) => {
+        broken.where(i, point).project(camera);
+        return [(point.x * width) / 2, (point.y * height) / 2];
+      });
+      if (headline.active(t)) {
+        renderer.shadowMap.autoUpdate = true;
+        renderer.setScissor(0, 0, width, height);
+        renderer.clearDepth();
+        renderer.render(headline.scene, pageCamera);
+      }
+      drawFlight();
+    },
+    still: () => !stale && state.now >= TIME.end && moment() === last,
+    dispose() {
+      observer.disconnect();
+      page?.clear();
+      restoreAnchors();
+      flightScene.dispose();
+      delete hero.dataset.act;
+      delete header.dataset.tone;
+      delete header.dataset.paper;
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", leave);
+      set.dispose();
+      [frames, person, field, assembly, dot, ripple, gun, laser].forEach((item) => item?.dispose());
+      [body.geometry, trail.mesh.geometry, trail.mesh.material, paper.geometry, paper.material].forEach((item) => item.dispose());
+      [brass.bullet, brass.casing, brass.coin, warm, neutral, key].forEach((item) => item.dispose());
+    },
+  };
+}

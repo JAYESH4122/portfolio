@@ -1,17 +1,22 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { HERO_INTRO, STORY_MODE } from "@/config/site";
-
-const loadView = () => {
-  if (HERO_INTRO === "snap") return import("@/intro/snap-view").then((module) => module.createSnapView);
-  if (HERO_INTRO === "turn") return import("@/intro/turn-view").then((module) => module.createTurnView);
-  return import("@/three/hero-view").then((module) => module.createHeroView);
-};
+import { STORY_MODE } from "@/config/site";
 
 /** Adds depth and the scroll story once the page has loaded. Without WebGL the still hero simply stays. */
 export function HeroScene() {
   const ref = useRef<HTMLCanvasElement>(null);
+
+  // The header has no logo and no paper of its own while the hero, which shows both, is behind it.
+  useEffect(() => {
+    const header = document.querySelector("header")!;
+    const watch = new IntersectionObserver(([entry]) => header.toggleAttribute("data-past", !entry.isIntersecting), { rootMargin: `-${header.offsetHeight}px 0px 0px` });
+    watch.observe(ref.current!.closest(".hero")!);
+    return () => {
+      watch.disconnect();
+      header.removeAttribute("data-past");
+    };
+  }, []);
 
   useEffect(() => {
     // Reduced motion keeps the still hero: a flying camera has no calm version. globals.css drops the pin.
@@ -23,9 +28,9 @@ export function HeroScene() {
     let dispose = () => {};
 
     const start = async () => {
-      const [{ Stage }, createView, { createHeroStory }] = await Promise.all([
+      const [{ Stage }, { createHeroView }, { createHeroStory }] = await Promise.all([
         import("@/three/stage"),
-        loadView(),
+        import("@/hero/hero-view"),
         import("@/story/hero-story"),
       ]);
       if (cancelled) return;
@@ -40,7 +45,7 @@ export function HeroScene() {
         story.dispose();
         stage.dispose();
       };
-      const view = await createView(hero, canvas, stage.renderer, story, STORY_MODE);
+      const view = await createHeroView(hero, canvas, stage.renderer, story, STORY_MODE);
       if (cancelled) return view.dispose();
       stage.add(view);
     };

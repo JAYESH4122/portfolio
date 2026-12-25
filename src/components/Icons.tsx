@@ -5,13 +5,3 @@ export function Arrow({ down = false }: { down?: boolean }) {
     </svg>
   );
 }
-
-export function Crosshair() {
-  return (
-    <svg className="crosshair" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
-      <circle cx="24" cy="24" r="17" />
-      <path d="M24 0v14M24 34v14M0 24h14M34 24h14" />
-      <circle cx="24" cy="24" r="1.2" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}

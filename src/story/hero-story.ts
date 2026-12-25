@@ -1,27 +1,48 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { EXTRA, SLOW } from "./pace";
 
 /**
- * Story time runs from 0 to 1 over `--screens` screens of scrolling. The hero is
- * pinned until `--pin`; from there it scrolls away and About rises. Both
- * variables live in globals.css; "snap" moves the pin in Hero.tsx.
+ * Story time is counted in screens of scrolling. `--pace` in globals.css is how many
+ * screens one unit really takes: 1 on wide screens, less on phones. The hero is
+ * pinned until TIME.pin; from there it scrolls away and About rises.
  */
 export const TIME = {
-  /** The letters gain thickness. */
-  solid: [0.015, 0.12],
-  /** The photo has left the frame before the pistol comes in. */
-  photoGone: 0.205,
-  enter: [0.215, 0.285],
-  laser: [0.265, 0.288],
-  shot: 0.366,
-  /** The bullet reaches the first P. */
-  hit: 0.715,
-  /** The pieces turn into the About headline. */
-  land: [0.825, 0.95],
+  /** He turns to his name, raises his hand, holds, and snaps. */
+  turn: [0.02, 0.2],
+  raise: [0.2, 0.315],
+  wind: 0.365,
+  snap: 0.39,
+  /** The letters gain thickness while he turns. */
+  solid: [0.03, 0.2],
+  /** The ripple runs over the name. */
+  ripple: [0.39, 0.55],
+  /** The red field draws itself together into the full stop. */
+  field: [0.4, 0.64],
+  /** The camera leaves him. From `gone` on he is not drawn at all, and only from there on the pistol may be. */
+  leave: [0.5, 0.68],
+  gone: 0.684,
+  /** Room for the pistol next to the name (on a phone: below it). */
+  room: [0.684, 0.8],
+  /** The pieces: from the first that leaves its letter to the last that locks. `piece` = how long one is on its way. */
+  build: [0.69, 1.12],
+  piece: 0.19,
+  /** To the open chamber; the dot leaves the name and drops in; the slide closes. */
+  load: [1.13, 1.22],
+  dot: [1.16, 1.27],
+  /** Without a pistol the dot takes its time. */
+  dotAlone: [0.75, 1.2],
+  close: [1.275, 1.32],
+  aim: [1.26, 1.35],
+  laser: [1.32, 1.36],
+  shot: 1.46,
+  /** The bullet reaches the first J. */
+  hit: 1.9,
+  pin: 2,
+  /** The pieces turn into the headline of About. */
+  land: [2.1, 2.66],
   /** From here on the bullet follows the page itself. */
-  page: 0.93,
-  end: 1.09,
+  page: 2.6,
+  end: 3.25,
 } as const;
 
 export type StoryState = {
@@ -31,6 +52,9 @@ export type StoryState = {
   /** False on screens where the page is shown without the story. */
   playing: boolean;
 };
+
+/** Pixels of scrolling for one unit of story time. */
+export const unitOf = (track: HTMLElement, hero: HTMLElement) => (track.offsetHeight - hero.offsetHeight) / TIME.pin;
 
 /** Ties one number to the scroll position. Everything in the scene is worked out from it, so it runs backwards too. */
 export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
@@ -42,22 +66,19 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
 
   // Very short screens get the still hero: globals.css drops the pin at the same height.
   media.add("(min-height: 501px)", () => {
-    const pin = () => parseFloat(getComputedStyle(track).getPropertyValue("--pin"));
     gsap
       .timeline({
         defaults: { ease: "none" },
         scrollTrigger: {
           trigger: track,
-          start: () => `top top+=${parseFloat(getComputedStyle(hero).top)}`,
-          end: () => `+=${((track.offsetHeight - hero.offsetHeight) / pin()) * (TIME.end + EXTRA)}`,
+          start: "top top",
+          end: () => `+=${unitOf(track, hero) * TIME.end}`,
           scrub: 0.5,
           invalidateOnRefresh: true,
         },
       })
-      .fromTo(state, { now: 0 }, { now: SLOW.from, duration: SLOW.from }, 0)
-      .fromTo(state, { now: SLOW.from }, { now: SLOW.to, duration: SLOW.to - SLOW.from + EXTRA, immediateRender: false })
-      .fromTo(state, { now: SLOW.to }, { now: TIME.end, duration: TIME.end - SLOW.to, immediateRender: false })
-      .to(hero.querySelector(".scroll-cue"), { autoAlpha: 0, duration: 0.05 }, 0.01);
+      .fromTo(state, { now: 0 }, { now: TIME.end, duration: TIME.end }, 0)
+      .to(hero.querySelector(".scroll-cue"), { autoAlpha: 0, duration: 0.08 }, 0.01);
     gsap.fromTo(state, { scroll: 0 }, {
       scroll: () => ScrollTrigger.maxScroll(window),
       ease: "none",
