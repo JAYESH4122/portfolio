@@ -1,6 +1,6 @@
 import { inkBox, measureLetters } from "@/three/letters";
-import { curve, ramp } from "@/three/motion";
-import { hitAt, isPile, measureTargets, paintPile, pileHold, pileScreens, pressAt } from "./posters";
+import { curve, ramp, settle } from "@/three/motion";
+import { isHeld, OPENED, RIP, ripHold, tearLine, tipAt } from "./rip";
 
 type Point = [x: number, y: number];
 
@@ -64,16 +64,16 @@ export function createRoute(corners: Point[], radius: number) {
 /** How far About and Work are held in view right now. */
 const heldBy = (hold: HTMLElement) => hold.firstElementChild!.getBoundingClientRect().top - hold.getBoundingClientRect().top;
 
-/** Scroll position as if About were not held: what About and everything up to the posters has really moved. */
+/** Scroll position as if About were not held: what About and everything up to the projects has really moved. */
 export function contentScroll() {
   const hold = document.querySelector<HTMLElement>(".hold");
   return window.scrollY - (hold ? heldBy(hold) : 0);
 }
 
-/** The same without the hold of the posters, too: for the bullet, whose way knows neither. */
+/** The same without the hold of the projects, too: for the bullet, whose way knows neither. */
 export function flightScroll() {
-  const pile = document.querySelector<HTMLElement>(".pile-track");
-  return contentScroll() - (pile ? pileHold(pile).held : 0);
+  const track = document.querySelector<HTMLElement>(".rip-track");
+  return contentScroll() - (track ? ripHold(track).held : 0);
 }
 
 /**
@@ -86,8 +86,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const [about] = all(".about");
   const [contact] = all(".contact");
   const skills = all(".skills");
-  const [pile] = all(".pile-track");
-  const [press] = all(".sheet-next .stamp");
+  const [track] = all(".rip-track");
+  const [press] = all(".work-stamp .stamp");
   const [stop] = all(".full-stop");
   const [block] = all(".contact-card");
 
@@ -104,9 +104,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     written.clear();
     delete block.dataset.away;
     delete stop.dataset.landed;
-    // The posters go on by themselves.
-    delete pile.dataset.led;
-    window.dispatchEvent(new Event("scroll"));
+    // The sheet over the projects follows the scroll position by itself again.
+    delete track.dataset.tip;
   };
   clear();
 
@@ -116,10 +115,10 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const view = window.innerHeight;
   const header = document.querySelector("header")!.offsetHeight;
   const extra = hold.offsetHeight - (hold.firstElementChild as HTMLElement).offsetHeight;
-  const piled = isPile(pile);
-  /** The posters' own hold. `pinned` = where they are when it begins. */
-  const { extra: pause } = piled ? pileHold(pile) : { extra: 0 };
-  const pinned = pile.getBoundingClientRect().top + contentScroll();
+  const held = isHeld(track);
+  /** The projects' own hold. `pinned` = where they are when it begins. */
+  const { extra: pause } = held ? ripHold(track) : { extra: 0 };
+  const pinned = track.getBoundingClientRect().top + contentScroll();
   const scrolled = contentScroll();
   const box = (element: Element, after = false) => {
     const rect = element.getBoundingClientRect();
@@ -133,13 +132,11 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const dot = inkBox(measureLetters(stop)[0], parseFloat(getComputedStyle(stop).fontSize));
   const end: Point = [dot.x, dot.y + window.scrollY - extra - pause];
 
-  // --- Work: the red thing on every poster, and the closing stamp.
-  const targets = measureTargets(pile);
-  const origin = pile.firstElementChild!.getBoundingClientRect();
-  const onPile = (x: number, y: number): Point => [x + origin.left, y + pinned];
-  const hits = targets.map(([x, y]) => onPile(x, y));
-  const stamp = press.getBoundingClientRect();
-  const last = onPile(stamp.left + stamp.width / 2 - origin.left, stamp.top + stamp.height / 2 - origin.top);
+  // --- Work: the tear across the sheet, and the closing stamp.
+  const sheet = track.getBoundingClientRect();
+  const tear = (x: number): Point => [sheet.left + x, pinned + (held ? tearLine(x, sheet.width, view) : 60)];
+  // Still inside the first hold, but below the second.
+  const last: Point = [box(press).x, box(press).y - pause];
 
   const corners: Point[] = [start];
   const go = (x: number, y: number) => corners.push([x, y]);
@@ -156,26 +153,18 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     go(margin, bottom);
     edge = margin;
   } else {
-    // Down beside the text, down both dividers, one below the other, and out to the right.
+    // Down beside the text and down both dividers, one below the other.
     const over = one.top - 17;
     go(start[0], over);
     go(one.left, over);
-    go(one.left, two.bottom + 18);
-    edge = width - margin;
-    go(edge, two.bottom + 18);
+    edge = one.left;
   }
-  // Along the top of the poster, down through its target, out to the nearer side and up again: the next one waits behind the hole.
-  [...hits, last].forEach(([x, y], i) => {
-    const lane = piled || !i ? pinned + (wide ? 0.055 * view : 26) : y - 0.3 * view;
-    go(edge, lane);
-    go(x, lane);
-    go(x, y);
-    if (i === hits.length) return;
-    edge = x > width / 2 ? width - margin : margin;
-    const out = y + (wide ? 0.1 * view : 52);
-    go(x, out);
-    go(edge, out);
-  });
+  // Straight across the sheet and out of the window, then back in for the stamp.
+  const outside = width + bulletLength * 1.6;
+  go(...tear(edge - sheet.left));
+  go(...tear(outside - sheet.left));
+  go(outside, last[1]);
+  go(...last);
   const above = box(contact, true).top;
   go(last[0], above);
   go(end[0], above);
@@ -209,16 +198,13 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
       ];
   const rule = wide ? [mark([two.left - 60, bottom], during(0.68)), mark([margin + 60, bottom], during(0.96))] : null;
   if (rule) about.style.setProperty("--from", `${two.left}px`);
-  /** Scroll position at which the pile starts to stand still, and the length of one of its screens. */
+  /** Scroll position at which the projects start to stand still, and the length of one screen of it. */
   const begin = pinned + extra;
-  const screen = pause / pileScreens(hits.length);
-  const holes = hits.map((point, i) => {
-    const distance = mark(point, piled ? begin + hitAt(i) * screen : seen(point[1], 0.5));
-    // It is the tip that hits.
-    marks[marks.length - 1].distance -= bulletLength / 2;
-    return { distance };
-  });
-  mark(last, piled ? begin + pressAt(hits.length) * screen : seen(last[1], 0.5));
+  const screen = pause / RIP.screens;
+  const [enter, exit] = [mark(tear(edge - sheet.left), held ? begin + RIP.enter * screen : seen(pinned, 0.6)), mark(tear(sheet.width), held ? begin + RIP.exit * screen : seen(pinned, 0.4))];
+  // Scraps fly wherever it crosses from one project to the next.
+  const holes = held ? [0.12, 0.3, 0.5, 0.7, 0.88].map((share) => ({ distance: enter + (exit - enter) * share })) : [];
+  const pressed = mark(last, seen(last[1], 0.72));
   marks.push({ distance: route.length, scroll: Math.min(furthest - 26, seen(end[1], 0.55)), y: end[1] });
   // Nothing happens before it can be seen, and nothing moves faster than the eye follows.
   marks.forEach((item, i) => {
@@ -254,8 +240,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     holes,
     dot,
     shots: lists.flatMap(({ shots }) => shots.map(({ shot }) => shot)),
-    /** Where to jump for a finished About, and for Work at the top of the window. */
-    anchors: { about: extra * 0.97, work: extra + box(document.querySelector(".work")!).top - box(about).top },
+    /** Where to jump for a finished About, and for Work with all projects open. */
+    anchors: { about: extra * 0.97, work: extra + pinned - box(about).top + (held ? OPENED * screen : 0) },
     distance: (scroll: number) => flight(scroll)[0],
     /** Puts the page in the state that belongs to a scroll position and the distance flown by then. */
     update(distance: number, scroll: number) {
@@ -268,10 +254,13 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
       }
       // The section line grows both ways from where the bullet meets it.
       if (rule) write(about, "--draw", Math.min(1, Math.max(0, (nose - rule[0] + 60) / two.left)));
-      if (piled) {
-        pile.dataset.led = "";
-        paintPile(pile, (scroll - begin) / screen, targets);
+      if (held) {
+        // The tear is exactly where the tip is. Once that has left, it runs on until all is open.
+        const tip = nose < enter ? 0 : nose < exit ? route.at(nose)[0] - sheet.left : Math.max(sheet.width, tipAt((scroll - begin) / screen, sheet.width));
+        const text = tip.toFixed(1);
+        if (track.dataset.tip !== text) track.dataset.tip = text;
       }
+      write(press, "--press", settle(nose, pressed - 40, pressed + 50));
       const landed = distance >= route.length - 0.5;
       write(stop, "--in", landed ? 1 : 0);
       if (landed !== "landed" in stop.dataset) {

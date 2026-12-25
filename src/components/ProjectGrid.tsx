@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { projects } from "@/data/projects";
 import { CardTilt } from "./CardTilt";
 import { ProjectArt } from "./ProjectArt";
@@ -8,13 +9,15 @@ import { Stamp } from "./Stamp";
 export function ProjectGrid() {
   return (
     <CardTilt>
-      {projects.map((project) => (
-        <li key={project.slug} className="card">
-          <ProjectArt name={project.art} />
+      {projects.map(({ slug, art, title, summary, tech }) => (
+        <li key={slug} className="card">
+          <ViewTransition name={`art-${slug}`} share="poster-art" default="none"><ProjectArt name={art} /></ViewTransition>
           <div className="card-text">
-            <h3><Link href={`/work/${project.slug}`}>{project.title}</Link></h3>
-            <p>{project.summary}</p>
-            <p className="card-tech">{project.tech.join(", ")}</p>
+            <ViewTransition name={`title-${slug}`} share="poster-title" default="none">
+              <h3><Link href={`/work/${slug}`}>{title}</Link></h3>
+            </ViewTransition>
+            <p>{summary}</p>
+            <p className="card-tech">{tech.join(", ")}</p>
           </div>
         </li>
       ))}

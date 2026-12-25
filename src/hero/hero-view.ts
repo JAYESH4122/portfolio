@@ -289,7 +289,7 @@ export async function createHeroView(
     if (!state.playing) return;
     page = createPagePath(set.beside, story.scrollOf(TIME.page + 0.04), set.bulletLength * (gun ? 1 : 0.4));
     logos.place(page.shots);
-    if (page.anchors.about > 0) restoreAnchors = moveAnchors(hold, page.anchors);
+    if (page.anchors.work > 0) restoreAnchors = moveAnchors(hold, page.anchors);
     if (arrived) story.refresh();
     // A link from another page has jumped before the markers were in place.
     else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });

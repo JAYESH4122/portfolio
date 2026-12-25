@@ -20,6 +20,10 @@ export type Project = {
   screenshot?: { image: StaticImageData; alt: string };
 };
 
+/** The colour of a project's panel, and of the picture on its page. */
+const TONES = ["paper", "ink", "red"] as const;
+export const toneOf = (project: Project) => TONES[projects.indexOf(project) % TONES.length];
+
 /** The only place projects are defined. Add an entry and the grid, its page and the story adapt. */
 export const projects: Project[] = [
   {

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /*
   One flat drawing per project: solid ink, one thing in red. `currentColor` is the
-  ink, so a drawing turns with its card. `data-target` marks what the bullet hits.
+  ink, so a drawing turns with its card.
 */
 const SEAL = `M${Array.from({ length: 32 }, (_, i) => {
   const [angle, r] = [(i / 32) * Math.PI * 2, i % 2 ? 37 : 43];
@@ -10,7 +10,7 @@ const SEAL = `M${Array.from({ length: 32 }, (_, i) => {
 }).join("L")}Z`;
 
 const drawings = {
-  /** A shirt on a hanger, with the price tag. On its poster the cord reaches up to the edge of the sheet. */
+  /** A shirt on a hanger, with the price tag. On its panel the cord reaches up to the edge of the sheet. */
   shirt: {
     view: "38 10 254 212",
     lines: (
@@ -21,7 +21,7 @@ const drawings = {
       <path d="M134 60c4 22 48 22 52 0" fill="none" stroke="var(--under)" strokeWidth="5" />
       <path d="M160 82v138" stroke="var(--under)" strokeWidth="2.5" strokeDasharray="3 9" strokeLinecap="round" />
       <path d="m226 150 20 22" stroke="var(--red)" strokeWidth="3" />
-      <path data-target d="m238 172 16-8 28 34-22 19-28-34Z" fill="var(--red)" />
+      <path d="m238 172 16-8 28 34-22 19-28-34Z" fill="var(--red)" />
       <circle cx="248" cy="177" r="3.4" fill="var(--under)" />
     </>
     ),
@@ -39,7 +39,7 @@ const drawings = {
         <path d="M160 14v196M62 112h196" strokeWidth="1.5" />
       </g>
       <path d="M160 112 208 15a108 108 0 0 1 51 52Z" fill="var(--under)" />
-      <circle data-target cx="221" cy="65" r="13" fill="var(--red)" />
+      <circle cx="221" cy="65" r="13" fill="var(--red)" />
       <g fill="var(--under)">
         <circle cx="112" cy="84" r="4.5" />
         <circle cx="130" cy="168" r="4.5" />
@@ -59,7 +59,7 @@ const drawings = {
       </g>
       <path d="m96 30 120 16 26 34-16 124-150-20Z" fill="currentColor" />
       <path d="m114 68 70 9M110 96l100 13M106 154l80 11" stroke="var(--under)" strokeWidth="6" strokeLinecap="round" />
-      <path data-target d="m106 118 104 14-3 20-104-14Z" fill="var(--red)" />
+      <path d="m106 118 104 14-3 20-104-14Z" fill="var(--red)" />
       <path d="m216 46-4 30 30 4Z" fill="var(--under)" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
     </>
     ),
@@ -82,7 +82,7 @@ const drawings = {
           <path d="M52 156h80M52 174h48" stroke="var(--under)" strokeWidth="7" />
         </g>
       ))}
-      <g data-target>
+      <g>
         <path d={SEAL} fill="var(--red)" stroke="var(--under)" strokeWidth="6" strokeLinejoin="round" />
         <circle cx="160" cy="142" r="29" fill="none" stroke="var(--under)" strokeWidth="2.5" />
         <path d="m146 143 10 10 19-22" fill="none" stroke="var(--under)" strokeWidth="7" />

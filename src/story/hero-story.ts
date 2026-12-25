@@ -145,6 +145,8 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
   const scrollOf = (t: number) => top + screen * read(beats, t, 1);
   const timeOf = (screens: number) => Math.min(TIME.end, read(beats, Math.max(0, screens), 0));
   measure();
+  // Coming back from a project, the page is already scrolled: start there instead of playing up to it.
+  state.scroll = window.scrollY;
   window.addEventListener("resize", measure);
 
   /** Moves the story towards the scroll position `goal`, both in screens. */

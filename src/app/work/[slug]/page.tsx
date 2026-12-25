@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
 import { Arrow } from "@/components/Icons";
 import { ProjectArt } from "@/components/ProjectArt";
 import { site } from "@/config/site";
-import { projects } from "@/data/projects";
+import { projects, toneOf } from "@/data/projects";
 
 /** Only the projects in the data file exist; anything else is a 404. */
 export const dynamicParams = false;
@@ -25,20 +26,23 @@ export async function generateMetadata({ params }: PageProps<"/work/[slug]">): P
 
 export default async function ProjectPage({ params }: PageProps<"/work/[slug]">) {
   const { project, next } = await find(params);
-  const { title, summary, art, about = [], tech, role, links = [], screenshot } = project;
+  const { slug, title, summary, art, about = [], tech, role, links = [], screenshot } = project;
   return (
     <main id="main" className="project">
       <div className="project-head">
         <Link href="/work" className="text-link back"><Arrow /> All work</Link>
-        <h1>{title}</h1>
+        <ViewTransition name={`title-${slug}`} share="poster-title" default="none"><h1>{title}</h1></ViewTransition>
         <p className="project-summary">{summary}</p>
       </div>
-      <div className={screenshot ? "shot" : "shot shot-art"}>
-        {screenshot ? (
-          <Image src={screenshot.image} alt={screenshot.alt} preload sizes="(min-width: 900px) 64vw, 100vw" />
-        ) : (
-          <ProjectArt name={art} />
-        )}
+      <div className={screenshot ? "shot" : "shot shot-art"} data-tone={toneOf(project)}>
+        <ViewTransition name={`project-${slug}`} share="poster" default="none">
+          {screenshot ? (
+            <Image src={screenshot.image} alt={screenshot.alt} preload sizes="(min-width: 900px) 64vw, 100vw" />
+          ) : (
+            <div className="shot-back" />
+          )}
+        </ViewTransition>
+        {!screenshot && <ViewTransition name={`art-${slug}`} share="poster-art" default="none"><ProjectArt name={art} /></ViewTransition>}
       </div>
       <div className="project-facts">
         {about.map((text) => <p key={text} className="body">{text}</p>)}
