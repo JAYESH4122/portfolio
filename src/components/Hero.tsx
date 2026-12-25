@@ -15,7 +15,8 @@ export function Hero() {
         </div>
         <HeroScene />
         <a className="scroll-cue" href="#about" aria-label="Scroll down">
-          <svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1v23M1 16l8 8 8-8" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+          <span className="scroll-line" aria-hidden="true" />
+          <span className="label" aria-hidden="true">Scroll</span>
         </a>
       </section>
       <noscript>

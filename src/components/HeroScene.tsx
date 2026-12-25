@@ -7,17 +7,6 @@ import { STORY_MODE } from "@/config/site";
 export function HeroScene() {
   const ref = useRef<HTMLCanvasElement>(null);
 
-  // The header has no logo and no paper of its own while the hero, which shows both, is behind it.
-  useEffect(() => {
-    const header = document.querySelector("header")!;
-    const watch = new IntersectionObserver(([entry]) => header.toggleAttribute("data-past", !entry.isIntersecting), { rootMargin: `-${header.offsetHeight}px 0px 0px` });
-    watch.observe(ref.current!.closest(".hero")!);
-    return () => {
-      watch.disconnect();
-      header.removeAttribute("data-past");
-    };
-  }, []);
-
   useEffect(() => {
     // Reduced motion keeps the still hero: a flying camera has no calm version. globals.css drops the pin.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

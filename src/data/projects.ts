@@ -52,10 +52,10 @@ export const projects: Project[] = [
   {
     slug: "my-learning-brain",
     title: "My Learning Brain",
-    summary: "Personal memory assistant.",
+    summary: "AI memory assistant for your notes.",
     art: "notes",
-    about: ["Save short notes from work and study, then ask about them later. It answers from what you have stored and shows which topics need another look."],
-    tech: ["Next.js", "Gemini", "Supabase"],
+    about: ["Save short notes from work and study, then ask about them later. It finds the right notes with vector search, answers from them with Gemini and shows which topics need another look."],
+    tech: ["Next.js", "Gemini", "Supabase", "Vector search"],
     links: [{ label: "Code on GitHub", href: "https://github.com/JAYESH4122/my-learning-brain" }],
     screenshot: { image: myLearningBrain, alt: "Start screen with a list of saved notes on the left and three actions: save a note, check a gap, teach from my brain" },
   },

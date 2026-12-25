@@ -25,7 +25,7 @@ export function About() {
       <RoundStamp />
       <div className="expertise" id="expertise">
         <SkillList title="Frontend" items={skills.frontend} />
-        <SkillList title="Backend & tools" items={skills.backend} />
+        <SkillList title="Backend & AI" items={skills.backend} />
       </div>
     </section>
   );

@@ -70,7 +70,6 @@ export async function createHeroView(
   const title = find("h1");
   const photo = find<HTMLImageElement>(".portrait img");
   const about = find("#about-title", document);
-  const header = find("header", document);
   const { set: photos, ...frames } = loadFrames(window.innerWidth < 900 ? "phone" : "desktop");
   const pose = createPose(photos);
   // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
@@ -79,8 +78,13 @@ export async function createHeroView(
     loadBrass(),
     createPerson(photo, { set: photos, ...frames }, paper.material),
     document.fonts.ready,
-    // Nothing is measured while the entrance is still playing.
-    Promise.allSettled(hero.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    // Nothing is measured while the entrance is still playing. The scroll cue never stops, so it is not waited for.
+    Promise.allSettled(
+      hero
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
   ]);
   const warm = createStudio(renderer);
   const neutral = createStudio(renderer, true);
@@ -238,11 +242,9 @@ export async function createHeroView(
     const range2 = document.createRange();
     const edge = Math.max(...lines.map((element) => { range2.selectNodeContents(element); return range2.getBoundingClientRect().right; }));
     const last = about.lastElementChild!.getBoundingClientRect();
-    const nav = header.querySelector(".nav")?.getBoundingClientRect();
     return {
       phone, width, height, box, distance, unit, depth, tall, ink, dotInk, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, pierce, broken, muzzle, range, answers, headline, reach,
       stop, heroHeight: box.height,
-      nav: nav && nav.width ? page(nav.left, nav.top + nav.height / 2) : null,
       /** Where the bullet passes the finished headline, in document pixels. */
       beside: [phone ? width - 26 : Math.min(edge + 0.03 * width, width - 40), (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
       bulletLength: phone ? 44 : 64,
@@ -447,19 +449,10 @@ export async function createHeroView(
 
       // --- The red field: from behind him into the name. From there on it is the full stop.
       const drawn = clamp((t - TIME.field[0]) / (TIME.field[1] - TIME.field[0]), 0, 1);
-      const rect = field.update(drawn, camera.position);
+      field.update(drawn, camera.position);
       // From 0.87 on it has left the wall, and the wall gets its shadow back.
       person.clean(field.mesh, drawn < 0.87 ? ramp(drawn, 0.05, 0.45) : 0);
       field.mesh.visible = drawn < 1;
-      const [nx, ny] = set.nav ?? [0, 0];
-      const tone = set.nav && t < TIME.pin && nx > rect.left && nx < rect.right && ny < rect.top && ny > rect.bottom ? "red" : "paper";
-      if (header.dataset.tone !== tone) header.dataset.tone = tone;
-      // The letters pass under the menu when the hero is let go.
-      const paperBar = t > TIME.pin;
-      if (paperBar !== "paper" in header.dataset) {
-        if (paperBar) header.dataset.paper = "";
-        else delete header.dataset.paper;
-      }
 
       // --- Letters: thickness, one tremble as the ripple goes by, and another as the bullet goes through.
       const solid = ramp(t, ...TIME.solid);
@@ -617,8 +610,6 @@ export async function createHeroView(
       restoreAnchors();
       flightScene.dispose();
       delete hero.dataset.act;
-      delete header.dataset.tone;
-      delete header.dataset.paper;
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();

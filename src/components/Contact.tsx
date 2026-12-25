@@ -24,7 +24,12 @@ export function Contact() {
           <span className="label">GitHub</span>
           <a href={site.github}>{site.github.replace("https://", "")}</a>
         </p>
-        {site.linkedin && <a href={site.linkedin}>LinkedIn</a>}
+        {site.linkedin && (
+          <p>
+            <span className="label">LinkedIn</span>
+            <a href={site.linkedin}>{site.linkedin.replace("https://www.", "")}</a>
+          </p>
+        )}
       </address>
     </section>
   );

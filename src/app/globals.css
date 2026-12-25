@@ -57,7 +57,7 @@ body {
 
 :focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
 
-h1, h2, h3, .logo, .tagline, .stamp-title, .menu-links {
+h1, h2, h3, .logo, .tagline, .stamp-title {
   font-family: var(--anton);
   font-weight: 400;
   text-transform: uppercase;
@@ -91,64 +91,15 @@ h1 > span, h2 > span { display: block; }
 .text-link .arrow { transition: translate 0.25s ease-out; }
 .text-link:hover .arrow { translate: 6px 0; }
 
-/* ---------- Header and menu ---------- */
+/* ---------- Header ---------- */
 
-.header {
-  position: sticky;
-  z-index: 50;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--header);
-  padding-inline: var(--gutter);
-  border-bottom: 1px solid var(--ink);
-  background: inherit;
-}
-body > .header { background-color: var(--paper); background-image: url("/images/grain.png"); background-size: 256px; }
-
-/* Over the hero there is only the menu: the name is already there, large. */
-@media (scripting: enabled) {
-  body:has(.hero-track) > .header { position: fixed; inset: 0 0 auto; }
-  body:has(.hero-track) > .header:not([data-past]) { border-color: transparent; }
-  body:has(.hero-track) > .header:not([data-past], [data-paper]) { background: none; }
-  body:has(.hero-track) > .header:not([data-past]) .logo { visibility: hidden; }
-  /* The links stand on the red field until it is gone (data-tone, set by hero-view.ts). */
-  body:has(.hero-track) > .header:not([data-past], [data-tone="paper"]) .nav { color: var(--paper); }
-}
-
+.header { display: flex; align-items: center; height: var(--header); padding-inline: var(--gutter); }
 .logo { font-size: 22px; line-height: 1; }
-.nav { display: none; }
-.menu-button { font-size: 16px; }
-.nav a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 6px; }
-.nav a:hover { text-decoration: underline; }
+.logo:hover { color: var(--red); }
 
-.menu-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  min-height: 44px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.menu-button::after { content: ""; width: 0.8em; height: 0.8em; border-radius: 50%; background: var(--ink); }
-.menu-button:hover::after, .menu-button.is-open::after { background: var(--red); }
-
-.menu {
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  background: var(--paper);
-  color: var(--ink);
-}
-.menu[open] { display: flex; flex-direction: column; }
-.menu .header { flex: none; }
-.menu-links { display: grid; margin-block: auto; padding: 24px var(--gutter); font-size: min(20vw, 15svh); line-height: 1.12; }
-.menu-links a { justify-self: start; }
-.menu-links a:hover { color: var(--red); }
-.menu-foot { display: flex; flex-wrap: wrap; gap: 4px 32px; padding: 20px var(--gutter); border-top: 1px solid var(--ink); }
-.menu-foot a { padding-block: 10px; }
+/* The home page has no header: nothing covers the story. */
+:root:has(.hero-track) { --header: 0px; }
+body:has(.hero-track) > .header { display: none; }
 
 /* ---------- Stamps ---------- */
 
@@ -252,8 +203,13 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 }
 .hero[data-scene="ready"] .portrait img { opacity: 0; }
 
-.scroll-cue { position: absolute; z-index: 5; bottom: 6px; left: 8px; display: grid; place-items: center; width: 44px; height: 52px; color: var(--paper); }
-.scroll-cue svg { width: 15px; height: 22px; }
+/* A thread with the full stop on it, running down. --dot: the full stop is red on paper, paper on red. */
+.scroll-cue { --dot: var(--paper); position: absolute; z-index: 5; bottom: 18px; left: var(--gutter); display: flex; align-items: flex-end; gap: 12px; min-height: 44px; color: var(--paper); }
+.scroll-cue .label { font-size: 11px; line-height: 1; letter-spacing: 0.08em; }
+.scroll-line { position: relative; width: 7px; height: 44px; }
+.scroll-line::before { content: ""; position: absolute; inset: 0 auto 0 3px; width: 1px; background: currentColor; opacity: 0.45; transition: opacity 0.25s; }
+.scroll-line::after { content: ""; position: absolute; bottom: 0; left: 0; width: 7px; height: 7px; background: var(--dot); }
+.scroll-cue:hover .scroll-line::before { opacity: 1; }
 
 /* The entrance: the field opens, he steps in, and the red full stop lands last. */
 @media (prefers-reduced-motion: no-preference) {
@@ -261,6 +217,13 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .hero .portrait img { animation: step-in 0.95s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
   .name-dot { animation: drop 0.42s 1.2s cubic-bezier(0.6, 0, 0.9, 0.5) both; }
   .name { animation: thud 0.26s 1.62s ease-out; }
+  .scroll-line::after { animation: run-down 2.2s 2s cubic-bezier(0.65, 0, 0.35, 1) infinite backwards; }
+}
+@keyframes run-down {
+  0% { bottom: calc(100% - 7px); opacity: 0; }
+  20% { opacity: 1; }
+  70%, 88% { bottom: 0; opacity: 1; }
+  100% { bottom: 0; opacity: 0; }
 }
 @keyframes field-in { from { transform: scale(var(--from-x, 1), var(--from-y, 0)); } }
 @keyframes step-in { from { transform: translateY(104%); } }
@@ -402,9 +365,6 @@ body > .header { background-color: var(--paper); background-image: url("/images/
 
 @media (min-width: 900px) {
   .logo { font-size: calc(17 * var(--h)); }
-  .nav { display: flex; gap: calc(20 * var(--u)); margin-left: auto; }
-  body > .header .menu-button { display: none; }
-  .nav a { font-size: clamp(15px, 9.6 * var(--h), 19px); }
 
   .hero-track { --pinned: 1.922; }
   .hero { --photo: min(88.6svh, 56vw); --field: 60vw; }
@@ -413,8 +373,8 @@ body > .header { background-color: var(--paper); background-image: url("/images/
   .hero-copy { top: 50%; left: var(--gutter); translate: 0 calc(-50% - 3svh); }
   .hero h1 { --title-stretch: 1.6; font-size: min(11.5vw, 21svh); }
   .role { margin-top: 22px; font-size: clamp(16px, 1.32vw, 24px); }
-  .scroll-cue { bottom: 4svh; left: calc(var(--gutter) - 14px); color: var(--ink); }
-  .scroll-cue svg { width: 17px; height: 25px; }
+  .scroll-cue { --dot: var(--red); bottom: 5svh; color: var(--ink); }
+  .scroll-line { height: 52px; }
 
   /* One screen: the manifesto on the left, what it is made with on the right. */
   .about { display: grid; grid-template-columns: calc(410 * var(--u)) 1fr; padding-block: calc(34 * var(--u)) calc(44 * var(--u)); }
