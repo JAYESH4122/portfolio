@@ -49,19 +49,18 @@ const SHEETS = Array.from({ length: 13 }, (_, i) => i);
 export const carded = projects.filter(({ slug }) => slug in cardFaces);
 
 /**
- * A slab with the website on its face, pieces of it standing off, and its name in big letters
+ * A slab with the website on its face, pieces of it standing off, and nothing but its name
  * on the back. Its colour, name and screen open into the project's page, like those of a folder.
  */
 function Card({ project: { slug, title, summary, tone } }: { project: Project }) {
-  const { screen, pieces, pattern, name } = cardFaces[slug];
+  const { screen, pieces } = cardFaces[slug];
   return (
     <li id={`work-${slug}`} className={`panel card card-${slug}`} data-tone={tone}>
       <div className="card-shade" aria-hidden="true" />
       <div className="card-turn">
         <div className="card-sway">
           <div className="card-tilt">
-            <div className="card-back" aria-hidden="true">{pattern}</div>
-            <p className="card-name" aria-hidden="true">{name.map((line) => <span key={line}>{line}</span>)}</p>
+            <p className="card-back" aria-hidden="true"><span><Name>{title}</Name></span></p>
             {SHEETS.map((i) => <div key={i} className="card-sheet" style={{ "--i": i } as CSSProperties} aria-hidden="true" />)}
             <div className="card-face">
               <ViewTransition name={`paper-${slug}`} share="paper" default="none"><div className="card-paper" /></ViewTransition>

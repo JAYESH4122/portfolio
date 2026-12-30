@@ -44,13 +44,13 @@
 */
 .cards { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 44px 60px; padding: 50px var(--gutter) 40px; }
 .card { --d: calc(13 * var(--s)); --edge: #44423d; position: relative; flex: none; width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s)); color: var(--on); }
-.card-wearvine { --s: min(1px, 68vw / 412); --w: 412; --h: 680; --name: 142; }
-.card-my-learning-brain { --s: min(1px, (100vw - 2 * var(--gutter) - 12px) / 742); --w: 742; --h: 533; --edge: #ab9870; --name: 142; }
+.card-wearvine { --s: min(1px, 68vw / 412); --w: 412; --h: 680; --name: 88; }
+.card-my-learning-brain { --s: min(1px, (100vw - 2 * var(--gutter) - 12px) / 742); --w: 742; --h: 533; --edge: #ab9870; --name: 138; }
 .card-turn, .card-sway, .card-tilt, .card-pieces { position: absolute; inset: 0; }
 .card-turn { pointer-events: none; }
 .card-face, .card-paper, .card-back, .card-sheet { position: absolute; inset: 0; border-radius: calc(26 * var(--s)); }
 .card-paper { background: var(--tone); }
-.card-shade, .card-back, .card-name, .card-sheet { display: none; }
+.card-shade, .card-back, .card-sheet { display: none; }
 .card-screen { position: absolute; inset: calc(11 * var(--s)) calc(11 * var(--s)) calc(72 * var(--s)); overflow: clip; border-radius: calc(16 * var(--s)); background: #f5f5f5; }
 .card-screen img { width: 100%; }
 .card-lip { position: absolute; inset: auto calc(28 * var(--s)) 0; display: flex; align-items: center; justify-content: space-between; height: calc(72 * var(--s)); }
@@ -75,16 +75,9 @@
 .piece-icon { --at: 84; --turn: 6deg; left: calc(626 * var(--s)); top: calc(-34 * var(--s)); width: calc(112 * var(--s)); border-radius: calc(25 * var(--s)); box-shadow: calc(-20 * var(--s)) calc(26 * var(--s)) calc(30 * var(--s)) rgb(17 17 17 / 0.42); }
 .piece { transform: rotate(var(--turn, 0deg)); }
 
-/* The backs: one bold shape in the colours of the site, and the name in letters as thick as the card. */
-.card-wearvine .card-back { background: #c4221e; }
-.card-my-learning-brain .card-back { background: #141413; }
-.card-back svg { width: 100%; height: 100%; }
-.vine-stem { fill: none; stroke: #8d1210; stroke-width: 64; }
-.vine-leaf { fill: #d3c3a3; }
-.folds { fill: none; stroke: #c4221e; stroke-width: 58; }
-.card-name { --e: #141413; --t: calc(1.5 * var(--s)); position: absolute; inset: 0; place-content: center; color: var(--paper); font: 400 calc(var(--name) * var(--s))/0.84 var(--font-shrikhand), var(--anton); letter-spacing: -0.02em; text-align: center; text-shadow: calc(-1 * var(--t)) var(--t) var(--e), calc(-2 * var(--t)) calc(2 * var(--t)) var(--e), calc(-3 * var(--t)) calc(3 * var(--t)) var(--e), calc(-4 * var(--t)) calc(4 * var(--t)) var(--e), calc(-5 * var(--t)) calc(5 * var(--t)) var(--e), calc(-6 * var(--t)) calc(6 * var(--t)) var(--e), calc(-7 * var(--t)) calc(7 * var(--t)) var(--e), calc(-8 * var(--t)) calc(8 * var(--t)) var(--e); }
-.card-my-learning-brain .card-name { --e: #8d1210; }
-.card-name span { display: block; }
+/* The backs: the colour of the card, a fine line around it, and the name. */
+.card-back { place-items: center; padding: calc(30 * var(--s)); background: var(--tone); color: var(--on); font: 400 calc(var(--name) * var(--s))/1 var(--font-caslon), Georgia, serif; letter-spacing: -0.035em; text-align: center; }
+.card-back::before { content: ""; position: absolute; inset: calc(17 * var(--s)); border: max(1px, 1.5 * var(--s)) solid; border-radius: calc(13 * var(--s)); opacity: 0.32; }
 
 @media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   /* --u: one pixel of the drawing the two cards are arranged on, 390 by 844 on phones, 1440 by 810 on wide screens. */
@@ -110,21 +103,15 @@
 
   .card-sheet { display: block; background: var(--edge); transform: translateZ(calc((var(--i) * 2 - 12) * var(--s))); }
   /* Not the face: the card covers it, and this way it is painted before it is seen. */
-  .card-back, .card-name, .piece { backface-visibility: hidden; }
+  .card-back, .piece { backface-visibility: hidden; }
   .card-face { transform: translateZ(var(--d)); }
   .card-pieces { transform: translateZ(var(--d)); }
-  .card-back { display: block; overflow: clip; transform: rotateY(180deg) translateZ(var(--d)); }
-  .card-name { display: grid; transform: rotateY(180deg) translateZ(calc(var(--d) + 58 * var(--s) * var(--in, 1))) rotate(-8deg); }
+  .card-back { display: grid; transform: rotateY(180deg) translateZ(var(--d)); }
 
   .piece { transform: translateZ(calc(var(--at) * var(--s))) rotate(var(--turn, 0deg)); transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .screen-scroll { animation: screen-scroll 18s 1.6s cubic-bezier(0.6, 0, 0.4, 1) infinite alternate paused; }
   .piece-input span { width: 0; animation: typing 9s 1.8s steps(27) infinite paused; }
   .cards[data-seen][data-turned] :is(.screen-scroll, .piece-input span) { animation-play-state: running; }
-
-  /* While the sheet opens the stem grows, its leaves unfold and the rings turn into place. */
-  .vine-stem { stroke-dasharray: 1; stroke-dashoffset: var(--away); }
-  .vine-leaf { transform: scale(clamp(0, 3 * var(--in, 1) - 2, 1)); }
-  .folds { transform: rotate(calc(var(--away) * -120deg)); transform-origin: 371px 266px; }
 }
 @media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) and (hover: hover) {
   .card:hover .piece-black { transform: translateZ(calc(92 * var(--s))) translate(calc(16 * var(--s)), calc(-10 * var(--s))) rotate(7deg); }

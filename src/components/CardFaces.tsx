@@ -12,17 +12,7 @@ export type CardFace = {
   screen: ReactNode;
   /** Pieces of it that stand off the card. */
   pieces: ReactNode;
-  /** The pattern on the back, and the name on it, line by line. */
-  pattern: ReactNode;
-  name: string[];
 };
-
-/** One stem from the top edge to the bottom one. */
-const stem = "M318-90V128a112 112 0 0 1-112 112a112 112 0 0 0-112 112V780";
-const leaf = "M0 0h78a78 78 0 0 1 78 78H78A78 78 0 0 1 0 0Z";
-
-/** Rings cut in two and shifted by half a ring, so they run on into each other like the folds of a brain. */
-const folds = [58, 174, 290].map((r) => ({ left: `M371 ${237 - r}a${r} ${r} 0 0 0 0 ${2 * r}`, right: `M371 ${295 - r}a${r} ${r} 0 0 1 0 ${2 * r}` }));
 
 /** What is on the card of a project, by its slug. The home page shows the projects that have one. Sizes and places are in projects.css. */
 export const cardFaces: Record<string, CardFace> = {
@@ -34,14 +24,6 @@ export const cardFaces: Record<string, CardFace> = {
         <Image src={wearvineWhite} alt="" sizes="(min-width: 900px) 13vw, 32vw" className="piece piece-white" />
       </>
     ),
-    pattern: (
-      <svg viewBox="0 0 412 680" preserveAspectRatio="xMidYMid slice">
-        <path className="vine-stem" d={stem} pathLength={1} />
-        <g transform="translate(287 126) rotate(180)"><path className="vine-leaf" d={leaf} /></g>
-        <g transform="translate(125 470)"><path className="vine-leaf" d={leaf} /></g>
-      </svg>
-    ),
-    name: ["Wear", "Vine"],
   },
   "my-learning-brain": {
     screen: <Image src={brainScreen} alt="" sizes="(min-width: 900px) 54vw, 88vw" />,
@@ -52,11 +34,5 @@ export const cardFaces: Record<string, CardFace> = {
         <Image src={brainIcon} alt="" sizes="180px" className="piece piece-icon" />
       </>
     ),
-    pattern: (
-      <svg viewBox="0 0 742 533" preserveAspectRatio="xMidYMid slice">
-        <g className="folds">{folds.map(({ left, right }) => <path key={left} d={left + right} />)}</g>
-      </svg>
-    ),
-    name: ["My", "Learning", "Brain"],
   },
 };
