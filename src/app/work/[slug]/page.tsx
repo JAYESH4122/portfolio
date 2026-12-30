@@ -27,13 +27,10 @@ export async function generateMetadata({ params }: PageProps<"/work/[slug]">): P
   return { title: `${project.title} — ${site.name}`, description: project.summary };
 }
 
-/** A drawing stands in the middle of a canvas of this size; see ProjectArt.tsx. */
-const DRAWING: [number, number] = [1600, 1000];
-
 export default async function ProjectPage({ params }: PageProps<"/work/[slug]">) {
   const { project, next } = await find(params);
   const { slug, title, summary, tone, about: [lead, ...more] = [], tech, role, links = [], screenshot, focus = [] } = project;
-  const canvas: [number, number] = screenshot ? [screenshot.image.width, screenshot.image.height] : DRAWING;
+  const canvas: [number, number] = [screenshot.image.width, screenshot.image.height];
   return (
     <main id="main" className="case" data-tone={tone}>
       <CaseStage
@@ -86,7 +83,7 @@ export default async function ProjectPage({ params }: PageProps<"/work/[slug]">)
 
       <Scrub className="case-next" from={1} to={1}>
         <div className="folder" data-tone={next.tone} data-end="left">
-          <Folder project={next} sizes="(min-width: 900px) 70vw, 100vw" line="Next project" heading="h2" />
+          <Folder project={next} sizes="(min-width: 900px) 70vw, 100vw" />
         </div>
       </Scrub>
     </main>

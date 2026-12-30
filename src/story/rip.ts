@@ -7,12 +7,12 @@
 
 import { rough } from "./torn";
 
-/** Screens of scrolling: the bullet comes in, it leaves again, the cards behind the sheet come to the front one by one, and all of it. */
-export const RIP = { enter: 0.08, exit: 0.5, browse: [0.86, 1.6], screens: 1.7 } as const;
+/** Screens of scrolling: the bullet comes in, it leaves again, the cards behind the sheet turn over, and all of it. */
+export const RIP = { enter: 0.08, exit: 0.5, turn: 0.94, screens: 1.5 } as const;
 /** How far behind the bullet the sheet is completely gone, in widths of the window. */
 const TAIL = 0.62;
-/** From here on everything is open. */
-export const OPENED = RIP.enter + (RIP.exit - RIP.enter) * (1 + TAIL) + 0.02;
+/** Where to jump for the projects: all is open and the cards show their faces. */
+export const OPENED = RIP.turn + 0.02;
 
 /** The tear rises a little on its way, right through the heading, as shares of the visible height. */
 const LINE = [0.535, 0.465];
@@ -42,9 +42,6 @@ export function ripHold(track: HTMLElement) {
 
 /** Without a bullet to follow: how far the tear has come, in pixels. Goes on beyond the window until all is open. */
 export const tipAt = (now: number, width: number) => ((now - RIP.enter) / (RIP.exit - RIP.enter)) * width;
-
-/** How far the cards have been gone through, 0 to 1, at a share of the hold. */
-export const browsed = (share: number) => clamp((share * RIP.screens - RIP.browse[0]) / (RIP.browse[1] - RIP.browse[0]));
 
 /** Cuts the sheet for the current size of the window. */
 export function cutSheet(track: HTMLElement): Rip {
@@ -146,12 +143,11 @@ export function mendSheet(track: HTMLElement) {
   stage.querySelectorAll<HTMLElement>(".panel").forEach((panel) => panel.style.removeProperty("--in"));
 }
 
-/** Scroll position at which all projects lie open. `card` = which one is in front, from 0, the first, to 1, the last. */
-export function openScroll(track: HTMLElement, card = 0) {
+/** Scroll position at which all projects lie open. */
+export function openScroll(track: HTMLElement) {
   const outer = track.closest<HTMLElement>(".hold");
   const inner = outer?.firstElementChild as HTMLElement | undefined;
   // About may still be held in view above: that way has to be scrolled, too.
   const ahead = outer && inner ? outer.offsetHeight - inner.offsetHeight - (inner.getBoundingClientRect().top - outer.getBoundingClientRect().top) : 0;
-  const share = card ? RIP.browse[0] + (RIP.browse[1] - RIP.browse[0]) * card : OPENED;
-  return track.getBoundingClientRect().top + window.scrollY + ahead + (ripHold(track).extra * share) / RIP.screens;
+  return track.getBoundingClientRect().top + window.scrollY + ahead + (ripHold(track).extra * OPENED) / RIP.screens;
 }

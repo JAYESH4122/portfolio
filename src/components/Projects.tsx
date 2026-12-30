@@ -2,13 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition, type CSSProperties } from "react";
 import { projects, type Project } from "@/data/projects";
-import { Drawer } from "./Drawer";
-import { ProjectArt } from "./ProjectArt";
+import { cardFaces } from "./CardFaces";
+import { Cards } from "./Cards";
+import { Arrow } from "./Icons";
 
-/** What there is to see of a project: a screenshot, or a drawing where there is no screen. */
-export function Preview({ project: { screenshot, art }, sizes, preload }: { project: Project; sizes: string; preload?: boolean }) {
-  if (screenshot) return <Image src={screenshot.image} alt={screenshot.alt} sizes={sizes} preload={preload} />;
-  return art && <ProjectArt name={art} />;
+/** The screenshot of a project. */
+export function Preview({ project: { screenshot }, sizes, preload }: { project: Project; sizes: string; preload?: boolean }) {
+  return <Image src={screenshot.image} alt={screenshot.alt} sizes={sizes} preload={preload} />;
 }
 
 /** A name with the red full stop from the hero, which never stands in a line of its own. */
@@ -19,20 +19,21 @@ export function Name({ children }: { children: string }) {
 }
 
 /**
- * A project as a folder: its colour, a tab with its name, and the preview inside. All three
- * have names of their own, so on a click the folder opens into the project's page.
+ * The next project, at the end of a project page, as a folder: its colour, a tab with its name,
+ * and the preview inside. All three have names of their own, so on a click the folder opens
+ * into the project's page.
  */
-export function Folder({ project, sizes, line = project.summary, heading: Heading = "h3" }: { project: Project; sizes: string; line?: string; heading?: "h2" | "h3" }) {
+export function Folder({ project, sizes }: { project: Project; sizes: string }) {
   const { slug, title } = project;
   return (
     <>
       <ViewTransition name={`paper-${slug}`} share="paper" default="none"><div className="folder-paper" /></ViewTransition>
       <div className="folder-tab">
         <ViewTransition name={`title-${slug}`} share="poster-title" default="none">
-          <Heading><Link href={`/work/${slug}`}><Name>{title}</Name></Link></Heading>
+          <h2><Link href={`/work/${slug}`}><Name>{title}</Name></Link></h2>
         </ViewTransition>
       </div>
-      <p className="folder-line">{line}</p>
+      <p className="folder-line">Next project</p>
       <ViewTransition name={`project-${slug}`} share="poster" default="none">
         <div className="folder-view"><Preview project={project} sizes={sizes} /></div>
       </ViewTransition>
@@ -41,16 +42,47 @@ export function Folder({ project, sizes, line = project.summary, heading: Headin
   );
 }
 
-/** The first few as folders in a drawer, for the home page. */
-export function ProjectDrawer({ most }: { most: number }) {
-  const shown = projects.slice(0, most);
+/** Thickness of a card: this many sheets, one behind the other. */
+const SHEETS = Array.from({ length: 13 }, (_, i) => i);
+
+/** The projects that have a card, for the home page. */
+export const carded = projects.filter(({ slug }) => slug in cardFaces);
+
+/**
+ * A slab with the website on its face, pieces of it standing off, and its name in big letters
+ * on the back. Its colour, name and screen open into the project's page, like those of a folder.
+ */
+function Card({ project: { slug, title, summary, tone } }: { project: Project }) {
+  const { screen, pieces, pattern, name } = cardFaces[slug];
   return (
-    <Drawer count={shown.length}>
-      {shown.map((project, i) => (
-        <li key={project.slug} id={`work-${project.slug}`} className="panel folder" data-tone={project.tone} data-end={i === 0 ? "left" : i === shown.length - 1 ? "right" : undefined} style={{ "--k": i, "--share": i / Math.max(1, shown.length - 1) } as CSSProperties}>
-          <Folder project={project} sizes="(min-width: 900px) 56vw, 92vw" />
-        </li>
-      ))}
-    </Drawer>
+    <li id={`work-${slug}`} className={`panel card card-${slug}`} data-tone={tone}>
+      <div className="card-shade" aria-hidden="true" />
+      <div className="card-turn">
+        <div className="card-sway">
+          <div className="card-tilt">
+            <div className="card-back" aria-hidden="true">{pattern}</div>
+            <p className="card-name" aria-hidden="true">{name.map((line) => <span key={line}>{line}</span>)}</p>
+            {SHEETS.map((i) => <div key={i} className="card-sheet" style={{ "--i": i } as CSSProperties} aria-hidden="true" />)}
+            <div className="card-face">
+              <ViewTransition name={`paper-${slug}`} share="paper" default="none"><div className="card-paper" /></ViewTransition>
+              <ViewTransition name={`project-${slug}`} share="poster" default="none"><div className="card-screen" aria-hidden="true">{screen}</div></ViewTransition>
+              <div className="card-lip">
+                <ViewTransition name={`title-${slug}`} share="poster-title" default="none">
+                  <h3><Link href={`/work/${slug}`}><Name>{title}</Name></Link></h3>
+                </ViewTransition>
+                <p className="sr-only">{summary}</p>
+                <span className="card-open" aria-hidden="true">Open project <Arrow /></span>
+              </div>
+            </div>
+            <div className="card-pieces" aria-hidden="true">{pieces}</div>
+          </div>
+        </div>
+      </div>
+      <Link href={`/work/${slug}`} className="card-cover" tabIndex={-1} aria-hidden="true" />
+    </li>
   );
+}
+
+export function ProjectCards() {
+  return <Cards>{carded.map((project) => <Card key={project.slug} project={project} />)}</Cards>;
 }

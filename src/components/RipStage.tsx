@@ -17,15 +17,12 @@ export function RipStage({ cover, children }: { cover: ReactNode; children: Reac
     const reset = () => root.style.removeProperty("scroll-behavior");
     const timer = setTimeout(reset, 600);
 
-    // "/#work" and "/#work-<project>" mean the open drawer, with that project in front, not the closed sheet above it.
+    // "/#work" and "/#work-<project>" mean the open cards, not the closed sheet above them.
     const track = ref.current!;
     const arrive = () => {
       if (!window.location.hash.startsWith("#work") || !isHeld(track)) return;
-      const cards = [...track.querySelectorAll<HTMLElement>(".panel")];
-      const i = Math.max(0, cards.findIndex(({ id }) => `#${id}` === window.location.hash));
       (track.firstElementChild as HTMLElement).dataset.state = "open";
-      track.querySelector<HTMLElement>(".panels")!.style.setProperty("--a", String(i));
-      window.scrollTo({ top: openScroll(track, i / Math.max(1, cards.length - 1)), behavior: "instant" });
+      window.scrollTo({ top: openScroll(track), behavior: "instant" });
     };
     // Next.js scrolls to the element itself right after this; ours has to be the last word.
     arrive();
