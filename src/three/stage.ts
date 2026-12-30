@@ -73,12 +73,13 @@ export class Stage {
       report(done * 0.95);
       await frame();
     }
-    if (wanted()) await this.idle(3000, wanted);
+    // Also when loading has just been cut off: the page scrolls smoothly meanwhile, and would freeze if more were asked of the card now.
+    await this.idle(3000);
     if (wanted()) await this.test(views);
     if (!wanted()) return;
     this.detail = this.wanted;
     this.draw(0, views);
-    await this.idle(1000, wanted);
+    await this.idle(1000);
   }
 
   private lost = (event: Event) => {
@@ -158,8 +159,8 @@ export class Stage {
     if ((await this.idle(500)) > 26) this.wanted = Math.min(this.wanted, 0.75);
   }
 
-  /** Waits until the graphics card has done everything asked of it, at most `limit` milliseconds or while `wanted`. Returns how long that took. */
-  private idle(limit: number, wanted = () => true) {
+  /** Waits until the graphics card has done everything asked of it, at most `limit` milliseconds. Returns how long that took. */
+  private idle(limit: number) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fence) return Promise.resolve(0);
@@ -169,7 +170,7 @@ export class Stage {
       const ask = () => {
         const passed = performance.now() - start;
         if (gl.isContextLost()) return resolve(0);
-        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && passed < limit && wanted()) return void setTimeout(ask, 4);
+        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && passed < limit) return void setTimeout(ask, 4);
         gl.deleteSync(fence);
         resolve(passed);
       };
