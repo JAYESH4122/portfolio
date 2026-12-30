@@ -40,6 +40,9 @@ export function loadFrames(name: keyof typeof SETS) {
   const textures: (Texture | undefined)[] = new Array(set.count);
   const waiting: [index: number, image: ImageBitmap][] = [];
   const stop = new AbortController();
+  let uploaded = 0;
+  /** Nothing more will come, whether it all arrived or not. */
+  let over = false;
 
   const load = async (i: number, priority: RequestPriority) => {
     const response = await fetch(`/images/snap/${name}/${String(i + 1).padStart(2, "0")}.webp`, { signal: stop.signal, priority });
@@ -54,7 +57,8 @@ export function loadFrames(name: keyof typeof SETS) {
     .then(() => Promise.allSettled(order.filter((i) => !coarse.includes(i)).map((i) => load(i, "low"))))
     .catch((error) => {
       if (!stop.signal.aborted) console.info("The photos of the snap could not be loaded; the portrait stays as it is.", error);
-    });
+    })
+    .finally(() => (over = true));
 
   return {
     set,
@@ -72,7 +76,12 @@ export function loadFrames(name: keyof typeof SETS) {
       renderer.initTexture(texture);
       image.close();
       textures[i] = texture;
+      uploaded++;
       return true;
+    },
+    /** How many of the photos are on the graphics card, 0 to 1. */
+    ready() {
+      return over && !waiting.length ? 1 : uploaded / (set.count + 1);
     },
     /** The photo at or before number `n` (from 1) that is ready, or nothing yet. */
     at(n: number) {

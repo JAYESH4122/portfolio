@@ -4,6 +4,7 @@ import {
 import type { StoryMode } from "@/config/site";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
+import { entranceDone } from "@/story/loader";
 import { contentScroll, createPagePath, flightScroll, type PagePath } from "@/story/page-path";
 import { createSmoke } from "@/three/air";
 import { createBullet, dipTip, loadBrass } from "@/three/brass";
@@ -65,6 +66,8 @@ export async function createHeroView(
   renderer: WebGLRenderer,
   story: ReturnType<typeof createHeroStory>,
   mode: StoryMode,
+  /** Told how much of the building is done, 0 to 1. */
+  report: (share: number) => void = () => {},
 ): Promise<View> {
   const { state } = story;
   const find = <T extends HTMLElement>(selector: string, root: ParentNode = hero) => root.querySelector<T>(selector)!;
@@ -79,16 +82,19 @@ export async function createHeroView(
     loadBrass(),
     createPerson(photo, { set: photos, ...frames }, paper.material),
     document.fonts.ready,
-    // Nothing is measured while the entrance is still playing. The scroll cue never stops, so it is not waited for.
-    Promise.allSettled(
-      hero
-        .getAnimations({ subtree: true })
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished),
-    ),
+    // Nothing is measured while the entrance is still playing. Behind the loading line it has not begun.
+    entranceDone(hero),
   ]);
+  /** Between the big pieces of work the browser gets to draw, so nothing on the page stands still for long. */
+  const next = (share: number) => {
+    report(share);
+    return new Promise((resolve) => setTimeout(resolve));
+  };
+  await next(0.35);
   const warm = createStudio(renderer);
+  await next(0.45);
   const neutral = createStudio(renderer, true);
+  await next(0.55);
 
   const scene = new Scene();
   scene.environment = warm;
@@ -265,9 +271,15 @@ export async function createHeroView(
       },
     };
   };
+  await next(0.65);
+  // The entrance has begun by now if loading took too long.
+  await entranceDone(hero);
   let set = build();
+  await next(0.75);
   await renderer.compileAsync(scene, camera);
+  await next(0.85);
   await renderer.compileAsync(set.headline.scene, pageCamera);
+  await next(0.95);
   await renderer.compileAsync(logos.scene, pageCamera);
 
   // --- The rest of the page: measured again whenever it changes its height.
@@ -370,16 +382,19 @@ export async function createHeroView(
   let prepared = 0;
   let calm = 0;
   let restful = false;
-  /** One part per call, on every second frame, once nothing has happened for a moment. */
-  const prepare = (now: number) => {
-    if (prepared >= PREPARE.length || now < calm) return false;
-    calm = now + 1;
-    if (!(restful = !restful)) return false;
+  const rehearse = () => {
     state.now = state.wave = PREPARE[prepared++];
     view.render(renderer, 0, 0);
     state.now = state.wave = 0;
     before = 0;
     since = sinceHit = 100;
+  };
+  /** One part per call, on every second frame, once nothing has happened for a moment. */
+  const prepare = (now: number) => {
+    if (prepared >= PREPARE.length || now < calm) return false;
+    calm = now + 1;
+    if (!(restful = !restful)) return false;
+    rehearse();
     return true;
   };
 
@@ -587,6 +602,13 @@ export async function createHeroView(
         renderer.render(headline.scene, pageCamera);
       }
       drawFlight();
+    },
+    /** Behind the loading line: the same, but as fast as it goes. */
+    warm() {
+      for (let i = 0; i < 4 && frames.upload(renderer); i++);
+      if (prepared < PREPARE.length) rehearse();
+      else if (stale) view.render(renderer, 0, 0);
+      return Math.min(stale ? 0.99 : 1, (0.7 * prepared) / PREPARE.length + 0.3 * frames.ready());
     },
     /** Called before every frame. Moves the clocks on, and says whether the picture would be the same as the last one. */
     still() {

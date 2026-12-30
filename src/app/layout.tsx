@@ -3,6 +3,7 @@ import { Anton, Inter, JetBrains_Mono, Metal_Mania, Raleway } from "next/font/go
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { site } from "@/config/site";
+import { loaderScript } from "@/story/loader";
 import "./globals.css";
 import "./projects.css";
 
@@ -23,8 +24,10 @@ export const viewport: Viewport = { themeColor: "#ECE7DD" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${anton.variable} ${inter.variable} ${mono.variable} ${metal.variable} ${raleway.variable}`}>
+    // The script below marks <html> before React arrives.
+    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${anton.variable} ${inter.variable} ${mono.variable} ${metal.variable} ${raleway.variable}`}>
       <body id="top">
+        <script dangerouslySetInnerHTML={{ __html: loaderScript }} />
         <a className="skip-link" href="#main">Skip to content</a>
         <Header />
         {children}

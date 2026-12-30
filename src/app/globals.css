@@ -192,7 +192,7 @@ body:has(.hero-track) > .header { display: none; }
 .role { margin-top: 14px; font-size: 17px; font-weight: 500; }
 
 /* The canvas shows an exact copy from the first scroll on. Transparent, not hidden, so screen readers keep the text. */
-.hero[data-act="3d"] :is(.hero-copy, .hero-field) { opacity: 0; }
+.hero[data-scene="ready"][data-act="3d"] :is(.hero-copy, .hero-field) { opacity: 0; }
 
 /* Fixed, so the bullet can leave the hero and lead on to the next section. */
 .hero-canvas { position: fixed; z-index: 4; top: 0; left: 0; width: 100%; height: 100lvh; pointer-events: none; }
@@ -200,6 +200,8 @@ body:has(.hero-track) > .header { display: none; }
   .hero-canvas { position: absolute; height: 100%; }
 }
 .hero[data-scene="ready"] .portrait img { opacity: 0; }
+/* Until the entrance is over the page itself is the picture. */
+.hero:not([data-scene="ready"]) .hero-canvas { opacity: 0; }
 
 /* A thread with the full stop on it, running down. --dot: the full stop is red on paper, paper on red. */
 .scroll-cue { --dot: var(--paper); position: absolute; z-index: 5; bottom: 18px; left: var(--gutter); display: flex; align-items: flex-end; gap: 12px; min-height: 44px; color: var(--paper); }
@@ -227,6 +229,29 @@ body:has(.hero-track) > .header { display: none; }
 @keyframes step-in { from { transform: translateY(104%); } }
 @keyframes drop { from { transform: translateY(-60svh); } }
 @keyframes thud { 35% { transform: translateY(5px) scaleY(calc(var(--title-stretch) * 0.985)); } }
+
+/* ---------- Loading ---------- */
+
+/*
+  story/loader.ts marks <html> while the story is made ready. Paper, the name, and a red line that
+  fills along the edge the red field opens from: when it is full, the field grows out of it.
+  Everything is already in its place, only unseen, because the scene is measured from it.
+*/
+.load { --load: 0; position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.load-line { position: absolute; inset: auto 0 0; height: 5px; background: var(--red); transform: scaleX(var(--load)); transform-origin: 0 0; opacity: 0; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.2s 0.5s; }
+.load-text { visibility: hidden; position: absolute; bottom: 24px; left: var(--gutter); font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) {
+  .load-line { inset: 0 0 0 auto; width: 5px; height: auto; transform: scaleY(var(--load)); transform-origin: 0 100%; }
+  .load-text { bottom: 5svh; }
+}
+/* The line stays until the field has covered it. */
+:root[data-loading] .load-line { opacity: 1; transition-duration: 0.6s, 0s; transition-delay: 0s; }
+:root[data-loading] .load-text { visibility: visible; }
+/* No scrolling yet, see loader.ts. Where scroll bars take no room this also holds while the page is busy. */
+:root[data-loading]:has(.hero-track) { touch-action: none; }
+@media (pointer: coarse) { :root[data-loading]:has(.hero-track) { overflow: hidden; } }
+:root[data-loading] .hero :is(.hero-field, .portrait img, .name, .name-dot, .scroll-line::after) { animation: none; }
+:root[data-loading] .hero :is(.hero-field, .portrait img, .name-dot, .scroll-cue) { opacity: 0; }
 
 /* ---------- About and skills ---------- */
 

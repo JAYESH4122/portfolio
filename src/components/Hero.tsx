@@ -14,6 +14,10 @@ export function Hero() {
           <p className="role">{site.role}</p>
         </div>
         <HeroScene />
+        <div className="load" aria-hidden="true">
+          <span className="load-line" />
+          <span className="load-text label">Loading <span className="load-number">0</span>%</span>
+        </div>
         <a className="scroll-cue" href="#about" aria-label="Scroll down">
           <span className="scroll-line" aria-hidden="true" />
           <span className="label" aria-hidden="true">Scroll</span>
