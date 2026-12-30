@@ -7,12 +7,12 @@
 
 import { rough } from "./torn";
 
-/** Screens of scrolling: the bullet comes in, it leaves again, the cards behind the sheet turn over, and all of it. */
-export const RIP = { enter: 0.08, exit: 0.5, turn: 0.94, screens: 1.5 } as const;
+/** Screens of scrolling: the bullet comes in, it leaves again, and all of it, with a moment for the cards behind the sheet. */
+export const RIP = { enter: 0.08, exit: 0.5, screens: 1.15 } as const;
 /** How far behind the bullet the sheet is completely gone, in widths of the window. */
 const TAIL = 0.62;
-/** Where to jump for the projects: all is open and the cards show their faces. */
-export const OPENED = RIP.turn + 0.02;
+/** From here on everything is open. */
+export const OPENED = RIP.enter + (RIP.exit - RIP.enter) * (1 + TAIL) + 0.02;
 
 /** The tear rises a little on its way, right through the heading, as shares of the visible height. */
 const LINE = [0.535, 0.465];

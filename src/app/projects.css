@@ -44,13 +44,13 @@
 */
 .cards { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 44px 60px; padding: 50px var(--gutter) 40px; }
 .card { --d: calc(13 * var(--s)); --edge: #44423d; position: relative; flex: none; width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s)); color: var(--on); }
-.card-wearvine { --s: min(1px, 68vw / 412); --w: 412; --h: 680; --name: 88; }
-.card-my-learning-brain { --s: min(1px, (100vw - 2 * var(--gutter) - 12px) / 742); --w: 742; --h: 533; --edge: #ab9870; --name: 138; }
+.card-wearvine { --s: min(1px, 68vw / 412); --w: 412; --h: 680; --name: 86; --back: url("/images/projects/cards/wearvine-back.svg"); }
+.card-my-learning-brain { --s: min(1px, (100vw - 2 * var(--gutter) - 12px) / 742); --w: 742; --h: 533; --edge: #ab9870; --name: 122; --back: url("/images/projects/cards/brain-back.webp"); }
 .card-turn, .card-sway, .card-tilt, .card-pieces { position: absolute; inset: 0; }
 .card-turn { pointer-events: none; }
 .card-face, .card-paper, .card-back, .card-sheet { position: absolute; inset: 0; border-radius: calc(26 * var(--s)); }
 .card-paper { background: var(--tone); }
-.card-shade, .card-back, .card-sheet { display: none; }
+.card-shade, .card-back, .card-sheet, .card-flip { display: none; }
 .card-screen { position: absolute; inset: calc(11 * var(--s)) calc(11 * var(--s)) calc(72 * var(--s)); overflow: clip; border-radius: calc(16 * var(--s)); background: #f5f5f5; }
 .card-screen img { width: 100%; }
 .card-lip { position: absolute; inset: auto calc(28 * var(--s)) 0; display: flex; align-items: center; justify-content: space-between; height: calc(72 * var(--s)); }
@@ -75,8 +75,8 @@
 .piece-icon { --at: 84; --turn: 6deg; left: calc(626 * var(--s)); top: calc(-34 * var(--s)); width: calc(112 * var(--s)); border-radius: calc(25 * var(--s)); box-shadow: calc(-20 * var(--s)) calc(26 * var(--s)) calc(30 * var(--s)) rgb(17 17 17 / 0.42); }
 .piece { transform: rotate(var(--turn, 0deg)); }
 
-/* The backs: the colour of the card, a fine line around it, and the name. */
-.card-back { place-items: center; padding: calc(30 * var(--s)); background: var(--tone); color: var(--on); font: 400 calc(var(--name) * var(--s))/1 var(--font-caslon), Georgia, serif; letter-spacing: -0.035em; text-align: center; }
+/* The backs: thorny vines and the folds of a brain, tone on tone, a fine line around them, and the name. */
+.card-back { place-items: center; padding: calc(30 * var(--s)); background: var(--tone) var(--back) 0 0 / 100% 100%; color: var(--on); font: 400 calc(var(--name) * var(--s))/0.95 var(--font-metal), var(--anton); text-align: center; }
 .card-back::before { content: ""; position: absolute; inset: calc(17 * var(--s)); border: max(1px, 1.5 * var(--s)) solid; border-radius: calc(13 * var(--s)); opacity: 0.32; }
 
 @media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
@@ -84,16 +84,19 @@
   .rip .cards { --u: min(100vw / 390, 100svh / 844); position: relative; display: block; flex: 1; padding: 0; isolation: isolate; background: var(--paper) url("/images/grain.png") 0 0 / 256px 256px; perspective: calc(1300 * var(--u)); perspective-origin: 50% 46svh; }
   .rip .card { --away: calc(1 - var(--in, 1)); position: absolute; top: calc(50svh + var(--y) * var(--u)); left: calc(50% + var(--x) * var(--u)); transform: translateY(calc(var(--away) * 34svh)) rotateX(calc(var(--away) * -34deg)); }
   .rip .card-wearvine { --s: calc(0.68 * var(--u)); --x: -169; --y: -400; --rest: -11deg; }
-  .rip .card-my-learning-brain { --s: calc(0.455 * var(--u)); --x: -179; --y: 118; --rest: 9deg; --late: 0.22s; }
+  .rip .card-my-learning-brain { --s: calc(0.455 * var(--u)); --x: -179; --y: 118; --rest: 9deg; }
   .card, .card-turn, .card-sway, .card-tilt, .card-pieces { transform-style: preserve-3d; }
 
-  /* Its name first; it turns over once the sheet is out of the way. */
-  .card-turn, .card-shade { transition: transform 1.5s var(--late, 0s) cubic-bezier(0.5, 0, 0.1, 1); }
-  .card-turn { transform: rotateY(-180deg); }
-  .cards[data-turned] .card-turn { transform: rotateY(0deg); }
-  .cards[data-still] :is(.card-turn, .card-shade) { transition: none; }
-  .card-shade { --flat: translate3d(calc(-80 * var(--s)), calc(80 * var(--s)), calc(-260 * var(--s))) scale(1.06); position: absolute; inset: 0; display: block; border-radius: calc(40 * var(--s)); background: #111; opacity: 0.22; filter: blur(calc(24 * var(--s))); transform: var(--flat) rotateY(calc(var(--rest) - 180deg)); pointer-events: none; }
-  .cards[data-turned] .card-shade { transform: var(--flat) rotateY(var(--rest)); }
+  /* Flipped by the visitor, see Cards.tsx. While it is pulled it sticks to the pointer. */
+  .card-turn, .card-shade { transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .card-turn { transform: rotateY(var(--flip, 0deg)); }
+  .card[data-pulled] :is(.card-turn, .card-shade) { transition: none; }
+  .card-cover { touch-action: pan-y; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+  .card[data-pulled] .card-cover { cursor: grabbing; }
+  .card-flip { position: absolute; top: calc(100% + 5 * var(--u)); left: 50%; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; transform: translateX(-50%); }
+  .around { width: 20px; height: 16px; transition: rotate 0.6s cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .card-flip[aria-pressed="true"] .around { rotate: 180deg; }
+  .card-shade { --flat: translate3d(calc(-80 * var(--s)), calc(80 * var(--s)), calc(-260 * var(--s))) scale(1.06); position: absolute; inset: 0; display: block; border-radius: calc(40 * var(--s)); background: #111; opacity: 0.22; filter: blur(calc(24 * var(--s))); transform: var(--flat) rotateY(calc(var(--rest) + var(--flip, 0deg))); pointer-events: none; }
 
   .card-tilt { transform: rotateX(var(--rx, -4deg)) rotateY(var(--ry, var(--rest))); transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .card-sway { animation: sway 7s ease-in-out infinite alternate paused; }
@@ -102,7 +105,6 @@
   .card:has(a:focus-visible) { --rx: 0deg; --ry: 0deg; }
 
   .card-sheet { display: block; background: var(--edge); transform: translateZ(calc((var(--i) * 2 - 12) * var(--s))); }
-  /* Not the face: the card covers it, and this way it is painted before it is seen. */
   .card-back, .piece { backface-visibility: hidden; }
   .card-face { transform: translateZ(var(--d)); }
   .card-pieces { transform: translateZ(var(--d)); }
@@ -111,7 +113,7 @@
   .piece { transform: translateZ(calc(var(--at) * var(--s))) rotate(var(--turn, 0deg)); transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .screen-scroll { animation: screen-scroll 18s 1.6s cubic-bezier(0.6, 0, 0.4, 1) infinite alternate paused; }
   .piece-input span { width: 0; animation: typing 9s 1.8s steps(27) infinite paused; }
-  .cards[data-seen][data-turned] :is(.screen-scroll, .piece-input span) { animation-play-state: running; }
+  .rip[data-state="open"] .cards[data-seen] :is(.screen-scroll, .piece-input span) { animation-play-state: running; }
 }
 @media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) and (hover: hover) {
   .card:hover .piece-black { transform: translateZ(calc(92 * var(--s))) translate(calc(16 * var(--s)), calc(-10 * var(--s))) rotate(7deg); }

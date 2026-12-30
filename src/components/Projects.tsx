@@ -4,7 +4,7 @@ import { ViewTransition, type CSSProperties } from "react";
 import { projects, type Project } from "@/data/projects";
 import { cardFaces } from "./CardFaces";
 import { Cards } from "./Cards";
-import { Arrow } from "./Icons";
+import { Around, Arrow } from "./Icons";
 
 /** The screenshot of a project. */
 export function Preview({ project: { screenshot }, sizes, preload }: { project: Project; sizes: string; preload?: boolean }) {
@@ -49,8 +49,8 @@ const SHEETS = Array.from({ length: 13 }, (_, i) => i);
 export const carded = projects.filter(({ slug }) => slug in cardFaces);
 
 /**
- * A slab with the website on its face, pieces of it standing off, and nothing but its name
- * on the back. Its colour, name and screen open into the project's page, like those of a folder.
+ * A slab with the website on its face, pieces of it standing off, and its name on the
+ * back, which shows when a visitor flips it. Its colour, name and screen open into the project's page, like those of a folder.
  */
 function Card({ project: { slug, title, summary, tone } }: { project: Project }) {
   const { screen, pieces } = cardFaces[slug];
@@ -78,6 +78,7 @@ function Card({ project: { slug, title, summary, tone } }: { project: Project })
         </div>
       </div>
       <Link href={`/work/${slug}`} className="card-cover" tabIndex={-1} aria-hidden="true" />
+      <button type="button" className="card-flip" aria-label={`Flip the ${title} card`} aria-pressed="false"><Around /> Flip</button>
     </li>
   );
 }
