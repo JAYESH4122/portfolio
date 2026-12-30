@@ -16,30 +16,33 @@ export const TIME = {
   ripple: [0.39, 0.55],
   /** The red field draws itself together into the full stop. */
   field: [0.4, 0.64],
-  /** The camera leaves him. From `gone` on he is not drawn at all, and only from there on the pistol may be. */
+  /** The camera leaves him. From `gone` on he is not drawn at all, and only from there on the key may be. */
   leave: [0.5, 0.68],
   gone: 0.684,
-  /** Room for the pistol next to the name (on a phone: below it). */
-  room: [0.684, 0.8],
-  /** The pieces: from the first that leaves its letter to the last that locks. `piece` = how long one is on its way. */
-  build: [0.69, 1.12],
-  piece: 0.19,
-  /** To the open chamber; the dot leaves the name and drops in; the slide closes. */
-  load: [1.13, 1.22],
-  dot: [1.16, 1.27],
-  /** Without a pistol the dot takes its time. */
-  dotAlone: [0.75, 1.2],
-  close: [1.275, 1.32],
-  aim: [1.26, 1.35],
-  laser: [1.32, 1.36],
-  shot: 1.46,
-  /** The bullet reaches the first J. */
-  hit: 1.9,
+  /** Room for the key next to the name (on a phone: below it). */
+  room: [0.684, 0.82],
+  /** The parts of the key: from the first that leaves its letter to the last that hovers in its place. `piece` = how long one is on its way. */
+  build: [0.69, 1.1],
+  piece: 0.2,
+  /** The full stop leaves the name and drops into the open key. */
+  dot: [1.1, 1.25],
+  /** To the side of the name; the parts close on the full stop; the arrow lights up. */
+  load: [1.15, 1.28],
+  close: [1.24, 1.32],
+  lit: [1.315, 1.34],
+  aim: [1.27, 1.37],
+  /** The cap goes down. At `enter` it touches the ground, and the cursor leaves. */
+  press: 1.42,
+  enter: 1.46,
+  /** The cursor has crossed the name. */
+  hit: 1.88,
+  /** From here on the pixels and the cursor belong to the page, not to the hero. */
+  over: 1.92,
   pin: 2,
-  /** The pieces turn into the headline of About. */
-  land: [2.1, 2.66],
-  /** From here on the bullet follows the page itself. */
-  page: 2.6,
+  /** The cursor types the headline of About out of the pixels. */
+  land: [2.09, 2.685],
+  /** From here on the cursor follows the page itself. */
+  page: 2.7,
   end: 3.25,
 } as const;
 
@@ -56,11 +59,11 @@ const PHONE: Beats = [
   [0.85, TIME.field[0]],
   // The red field becomes the full stop, and he leaves.
   [1.1, TIME.gone],
-  // The pistol is built.
-  [1.55, TIME.load[0]],
-  // It turns and aims.
-  [1.85, TIME.shot],
-  // The shot, and the flight through the name.
+  // The key is built.
+  [1.5, TIME.dot[0]],
+  // The full stop drops in, and it closes.
+  [1.85, TIME.enter],
+  // Enter, and the cursor runs over the name.
   [2.3, TIME.pin],
   [3.3, TIME.end],
 ];

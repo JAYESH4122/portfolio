@@ -4,8 +4,8 @@ import { isHeld, OPENED, RIP, ripHold, tearLine, tipAt } from "./rip";
 
 type Point = [x: number, y: number];
 
-/** A logo the bullet fires out of the line it draws, in page positions. */
-export type Shot = { item: HTMLElement; logo: SVGElement; from: Point; to: Point; size: number; turn: number; fired: boolean };
+/** A logo the cursor types out of the line it draws, in page positions. */
+export type Entry = { item: HTMLElement; logo: SVGElement; from: Point; to: Point; size: number; turn: number; typed: boolean };
 
 /** Lines with rounded corners, measured by the distance along them. */
 export function createRoute(corners: Point[], radius: number) {
@@ -70,17 +70,17 @@ export function contentScroll() {
   return window.scrollY - (hold ? heldBy(hold) : 0);
 }
 
-/** The same without the hold of the projects, too: for the bullet, whose way knows neither. */
+/** The same without the hold of the projects, too: for the cursor, whose way knows neither. */
 export function flightScroll() {
   const track = document.querySelector<HTMLElement>(".rip-track");
   return contentScroll() - (track ? ripHold(track).held : 0);
 }
 
 /**
- * The bullet's way through About, Work and Contact, taken from where the real
- * elements are. `startScroll` = scroll position at which it leaves the hero. All page effects are worked out from how far it has come.
+ * The cursor's way through About, Work and Contact, taken from where the real
+ * elements are. `startScroll` = scroll position at which it leaves the headline, `size` = how wide it is. All page effects are worked out from how far it has come.
  */
-export function createPagePath(start: Point, startScroll: number, bulletLength: number) {
+export function createPagePath(start: Point, startScroll: number, size: number) {
   const all = <T extends Element = HTMLElement>(selector: string) => [...document.querySelectorAll<T & HTMLElement>(selector)];
   const [hold] = all(".hold");
   const [about] = all(".about");
@@ -155,12 +155,14 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   } else {
     // Down beside the text and down both dividers, one below the other.
     const over = one.top - 17;
-    go(start[0], over);
+    const lane = Math.max(start[0], width - 26);
+    go(lane, start[1]);
+    go(lane, over);
     go(one.left, over);
     edge = one.left;
   }
   // Straight across the sheet and out of the window, then back in for the stamp.
-  const outside = width + bulletLength * 1.6;
+  const outside = width + size * 4;
   go(...tear(edge - sheet.left));
   go(...tear(outside - sheet.left));
   go(outside, last[1]);
@@ -189,7 +191,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const during = (share: number) => from + extra * share;
   const draw = wide
     ? [
-        [mark([one.left, one.bottom], from - view * 0.15), mark([one.left, one.top], from + extra * 0.12)],
+        [mark([one.left, one.bottom], from - view * 0.08), mark([one.left, one.top], from + extra * 0.12)],
         [mark([two.left, two.top], during(0.3)), mark([two.left, two.bottom], during(0.56))],
       ]
     : [
@@ -223,36 +225,38 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     list.style.setProperty("--from", up ? "100%" : "0%");
     const passed = (y: number) => (up ? place.bottom - y : y - place.top) / (place.bottom - place.top);
     const title = list.querySelector("h3")!;
-    const shots = [...list.querySelectorAll("li")].map((item) => {
+    const entries = [...list.querySelectorAll("li")].map((item) => {
       const logo = item.querySelector("svg")!;
-      const { x, y, width: size } = box(logo);
+      const { x, y, width: side } = box(logo);
       // Along a row, the furthest one leaves first.
       const share = Math.min(0.99, passed(y) + 0.13 * (1 - (x - place.left) / place.width));
-      const shot: Shot = { item, logo, from: [place.left, y], to: [x, y], size, turn: i + share, fired: false };
-      return { shot, share };
+      const entry: Entry = { item, logo, from: [place.left, y], to: [x, y], size: side, turn: i + share, typed: false };
+      return { entry, share };
     });
-    return { list, title, share: passed(box(title).y), shots, range: draw[i] };
+    return { list, title, share: passed(box(title).y), entries, range: draw[i] };
   });
 
   return {
     route,
     end,
     holes,
+    /** From where to where it runs over the red sheet. */
+    sheet: [enter - (tear(edge - sheet.left)[1] - pinned), exit] as const,
     dot,
-    shots: lists.flatMap(({ shots }) => shots.map(({ shot }) => shot)),
+    entries: lists.flatMap(({ entries }) => entries.map(({ entry }) => entry)),
     /** Where to jump for a finished About, and for Work with all projects open. */
     anchors: { about: extra * 0.97, work: extra + pinned - box(about).top + (held ? OPENED * screen : 0) },
     distance: (scroll: number) => flight(scroll)[0],
     /** Puts the page in the state that belongs to a scroll position and the distance flown by then. */
     update(distance: number, scroll: number) {
-      const nose = distance + bulletLength / 2;
-      for (const { list, title, share: place, shots, range } of lists) {
+      const nose = distance + size / 2;
+      for (const { list, title, share: place, entries, range } of lists) {
         const share = Math.min(1, Math.max(0, (nose - range[0]) / (range[1] - range[0])));
         write(list, "--draw", share);
         write(title, "--in", ramp(share, place * 0.8, place * 0.8 + 0.2));
-        for (const item of shots) item.shot.fired = share >= item.share;
+        for (const item of entries) item.entry.typed = share >= item.share;
       }
-      // The section line grows both ways from where the bullet meets it.
+      // The section line grows both ways from where the cursor meets it.
       if (rule) write(about, "--draw", Math.min(1, Math.max(0, (nose - rule[0] + 60) / two.left)));
       if (held) {
         // The tear is exactly where the tip is. Once that has left, it runs on until all is open.

@@ -1,16 +1,21 @@
-import {
-  CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, Quaternion, ShadowMaterial, Vector3, type BufferGeometry, type Material, type Texture,
-} from "three";
+import { Color, Group, LinearSRGBColorSpace, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, type Texture } from "three";
 import type { PagePath } from "@/story/page-path";
-import { createSmoke } from "./air";
+import { createBlock } from "./cursor";
+import type { CursorPlace } from "./headline";
+import { createInk } from "./ink";
 import { random, ramp } from "./motion";
 import { createKeyLight, KEY } from "./studio";
 
-const HEIGHT = 34;
-const STEPS = 36;
+const { lerp } = MathUtils;
+/** How far it hovers over the paper. */
+const HEIGHT = 16;
+/** How many of its last places it leaves behind as fading blocks. */
+const TRAIL = 5;
+const RED = "#c4221e";
+const INK = "#111111";
 
-/** The bullet beside the text: it follows the page path a little above the paper, with its shadow and smoke. */
-export function createPageFlight(body: { geometry: BufferGeometry; material: Material }, brassy: boolean, environment: Texture) {
+/** The text cursor on its way down the page: upright all the time, a little above the paper, with its shadow. */
+export function createPageFlight(environment: Texture, wear: Texture) {
   const scene = new Scene();
   scene.environment = environment;
   const light = createKeyLight(600, 170);
@@ -19,85 +24,73 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   const paper = new Mesh(new PlaneGeometry(6000, 6000), new ShadowMaterial({ color: "#111111", opacity: 0.2 }));
   paper.receiveShadow = true;
 
-  const mesh = new Mesh(body.geometry, body.material);
-  mesh.castShadow = true;
-  const flyer = new Group().add(mesh);
-  const red = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: "#c4221e", toneMapped: false }));
+  const ink = createInk(environment, wear, 60).clone(0.9, 0.6, RED, RED);
+  const flat = ink.flat;
+  const cursor = createBlock(ink.material);
+  const [red, black] = [new Color(RED), new Color(INK)];
+  const [redFlat, blackFlat] = [new Color().copy(flat), new Color().setStyle(INK, LinearSRGBColorSpace)];
 
-  // A ribbon of smoke that bends with the path.
-  const smoke = createSmoke(1);
-  smoke.mesh.geometry.dispose();
-  const ribbon = new PlaneGeometry(1, 1, STEPS, 1);
-  smoke.mesh.geometry = ribbon;
-  smoke.mesh.frustumCulled = false;
-  smoke.mesh.material.side = 2;
+  const square = new PlaneGeometry(1, 1);
+  const ghosts = Array.from({ length: TRAIL }, (_, i) => {
+    const mesh = new Mesh(square, new MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.34 * (1 - i / TRAIL), depthWrite: false, toneMapped: false }));
+    mesh.visible = false;
+    return mesh;
+  });
+  /** Where it was in the last frames. */
+  const past: number[] = [];
 
-  // The little rounds of paper the holes leave behind.
+  // The little squares of paper that fall out of the tear.
   const rand = random(7);
-  const chip = new CircleGeometry(1, 20);
   const chipPaint = new MeshBasicMaterial({ color: "#d8d1c3", side: 2, toneMapped: false });
   const chips: Mesh[] = [];
   const spread: [number, number, number][] = [];
   const scraps = new Group();
-  scene.add(light, light.target, paper, flyer, red, smoke.mesh, scraps);
-
-  const forwards = new Vector3(1, 0, 0);
-  const sight = new Vector3();
-  const point = new Vector3();
-  const dive = new Quaternion();
+  scene.add(light, light.target, paper, cursor, ...ghosts, scraps);
 
   return {
     scene,
-    /** `toScreen` turns page positions into scene positions, `length` is the bullet's length in pixels. */
-    update(path: PagePath, distance: number, length: number, toScreen: (x: number, y: number) => [number, number], cameraDistance: number) {
+    /** `from` = how the headline left it, `toScreen` turns page positions into scene positions, `shown` = the blink. */
+    update(path: PagePath, distance: number, from: CursorPlace, size: number, toScreen: (x: number, y: number) => [number, number], cameraDistance: number, shown: boolean) {
       const { route } = path;
       const lifted = (x: number, y: number, z: number): [number, number, number] => {
         const [sx, sy] = toScreen(x, y);
         const k = (cameraDistance - z) / cameraDistance;
         return [sx * k, sy * k, z];
       };
-      const land = ramp(distance, route.length - 130, route.length - 4);
+      const land = ramp(distance, route.length - 90, route.length - 2);
+      const start = ramp(distance, 0, 150);
       const [x, y] = route.at(distance);
-      const [ax, ay] = route.at(distance - length * 0.35);
-      const [bx, by] = route.at(distance + length * 0.35);
-      const heading = distance < 1 ? -Math.PI / 2 : Math.atan2(ay - by, bx - ax);
-      const z = MathUtils.lerp(HEIGHT, 4, land);
-      flyer.position.set(...lifted(x, y, z));
-      flyer.rotation.set(0, 0, heading);
-      // On landing it dives into the paper along the line of sight, so its round base is what stays.
-      sight.copy(flyer.position).sub(point.set(0, 0, cameraDistance)).normalize();
-      flyer.quaternion.slerp(dive.setFromUnitVectors(forwards, sight), land);
-      const small = (path.dot.height * 3.1) / length;
-      flyer.scale.setScalar((length / 3.1) * MathUtils.lerp(1, small, land));
-      if (brassy) mesh.rotation.set(0, distance / 46, -Math.PI / 2, "ZYX");
+      const [w, h] = [lerp(lerp(from.w, size, start), path.dot.width, land), lerp(lerp(from.h, size * 3.6, start), path.dot.height, land)];
+      const deep = lerp(size * 0.7, 1, land);
+      const z = lerp(lerp(2, HEIGHT, start), 1, land);
       const done = distance >= route.length - 0.5;
-      flyer.visible = !done;
-      const blush = ramp(land, 0.72, 0.98);
-      red.visible = brassy && blush > 0 && !done;
-      red.position.set(...lifted(x, y, z + path.dot.height * 2.2));
-      red.scale.set(Math.max(path.dot.width * blush, 0.001), Math.max(path.dot.height * blush, 0.001), 1);
 
-      const reach = Math.min(distance, length * 2.9);
-      smoke.mesh.visible = brassy && reach > 4 && land < 1;
-      if (smoke.mesh.visible) {
-        const position = ribbon.getAttribute("position");
-        for (let i = 0; i <= STEPS; i++) {
-          const d = distance - length * 0.46 - reach * (1 - i / STEPS);
-          const [px, py] = route.at(d);
-          const [qx, qy] = route.at(d + 6);
-          const [ox, oy] = route.at(d - 6);
-          const size = Math.hypot(qx - ox, qy - oy) || 1;
-          const [nx, ny] = [(-(qy - oy) / size) * length * 0.42, ((qx - ox) / size) * length * 0.42];
-          position.setXYZ(i, ...lifted(px + nx, py + ny, z - 3));
-          position.setXYZ(i + STEPS + 1, ...lifted(px - nx, py - ny, z - 3));
-        }
-        position.needsUpdate = true;
-        smoke.uniforms.opacity.value = 0.85 * Math.min(1, reach / (length * 1.5)) * (1 - land);
-        smoke.uniforms.time.value = distance / 160;
-      }
+      // On the red sheet it is black, so it can be seen on the red and on the pale heading, and larger, like that heading.
+      const [enter, exit] = path.sheet;
+      const over = ramp(distance, enter - 2 * size, enter + size) * (1 - ramp(distance, exit + size * 4, exit + size * 6));
+      ink.material.color.lerpColors(red, black, over);
+      flat.lerpColors(redFlat, blackFlat, over);
+      ink.solid = 0.55 * (1 - land);
+      cursor.visible = !done && shown;
+      cursor.position.set(...lifted(x, y, z));
+      const big = 1 + 0.7 * over;
+      cursor.scale.set(w * big, h * big, deep);
+
+      past.unshift(distance);
+      past.length = Math.min(past.length, TRAIL * 2 + 1);
+      ghosts.forEach((ghost, i) => {
+        const at = past[Math.min(past.length - 1, (i + 1) * 2)];
+        const gap = Math.abs(distance - at);
+        ghost.visible = !done && gap > size * 0.6 && gap < 900;
+        if (!ghost.visible) return;
+        ghost.position.set(...lifted(...route.at(at), 1));
+        const small = 1 - (0.5 * (i + 1)) / TRAIL;
+        ghost.scale.set(w * big * small, h * big * small, 1);
+        ghost.material.color.lerpColors(red, black, over);
+      });
 
       while (chips.length < path.holes.length) {
-        const part = new Mesh(chip, chipPaint);
+        const part = new Mesh(square, chipPaint);
         part.castShadow = true;
         chips.push(part);
         spread.push([rand(), rand(), rand()]);
@@ -105,7 +98,7 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
       }
       chips.forEach((part, i) => {
         const hole = path.holes[i];
-        const q = hole ? (distance + length / 2 - hole.distance) / 420 : -1;
+        const q = hole ? (distance + size - hole.distance) / 420 : -1;
         part.visible = q > 0 && q < 1;
         if (!part.visible) return;
         const [a, b, c] = spread[i];
@@ -114,14 +107,15 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
         const [ux, uy] = [(ex - hx) / 10, (ey - hy) / 10];
         part.position.set(...lifted(hx + ux * q * (70 + 60 * a), hy + uy * q * 60 - q * (30 + 40 * b) + q * q * 190, 8 + 50 * q * c));
         part.rotation.set(q * 9 * (a + 0.4), q * 7 * (b + 0.4), 0);
-        part.scale.setScalar(length * 0.085 * (1 - ramp(q, 0.7, 1)) + 0.001);
+        part.scale.setScalar(size * 0.8 * (1 - ramp(q, 0.7, 1)) + 0.001);
       });
 
-      light.target.position.set(flyer.position.x, flyer.position.y, 0);
+      light.target.position.set(cursor.position.x, cursor.position.y, 0);
       light.position.copy(KEY).multiplyScalar(600).add(light.target.position);
     },
     dispose() {
-      [paper.geometry, paper.material, ribbon, smoke.mesh.material, red.geometry, red.material, chip, chipPaint, light].forEach((item) => item.dispose());
+      ghosts.forEach(({ material }) => material.dispose());
+      [paper.geometry, paper.material, cursor.geometry, ink.material, square, chipPaint, light].forEach((item) => item.dispose());
     },
   };
 }

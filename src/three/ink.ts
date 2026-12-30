@@ -25,6 +25,8 @@ export function createInk(environment: Texture, wear: Texture, letterSize: numbe
     };
     return {
       material,
+      /** The page's own colour, shown while it is not solid. */
+      flat: uniforms.flatInk.value,
       set solid(value: number) {
         uniforms.solid.value = value;
       },

@@ -9,7 +9,7 @@ export type Skill = { name: string; Logo: ComponentType<SVGProps<SVGSVGElement>>
 export type SkillGroup = { title: string; skills: Skill[] };
 
 /**
- * The only place skills are defined. Two groups, because the bullet draws one line beside each.
+ * The only place skills are defined. Two groups, because the cursor draws one line beside each.
  * Only things with a real logo, drawn as filled shapes: three/logos.ts turns them into solids.
  */
 export const skillGroups: [SkillGroup, SkillGroup] = [

@@ -5,7 +5,7 @@ import { carded, ProjectCards } from "./Projects";
 import { RipStage } from "./RipStage";
 import { Stamp } from "./Stamp";
 
-/** One shot opens the sheet, and every project is there at once. */
+/** The cursor cuts the sheet open, and every project is there at once. */
 export function Work() {
   return (
     <section className="work" id="work" aria-labelledby="work-title">

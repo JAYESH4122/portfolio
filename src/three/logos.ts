@@ -1,6 +1,6 @@
 import { Color, ExtrudeGeometry, MathUtils, Mesh, PlaneGeometry, Scene, ShadowMaterial, type BufferGeometry, type MeshStandardMaterial, type Texture } from "three";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
-import { contentScroll, type Shot } from "@/story/page-path";
+import { contentScroll, type Entry } from "@/story/page-path";
 import { createInk } from "./ink";
 import { ramp, random } from "./motion";
 import { createKeyLight } from "./studio";
@@ -9,7 +9,7 @@ const { clamp, damp, lerp } = MathUtils;
 /** Seconds from the line to the paper, and back into it when scrolling up. */
 const FLY = 1.05;
 const BACK = 0.4;
-/** Seconds between two shots, however fast the bullet goes by. */
+/** Seconds between two logos, however fast the cursor goes by. */
 const GAP = 0.05;
 /** Share of the way at which a logo first touches the paper. The rest is one small bounce. */
 const TOUCH = 0.76;
@@ -19,7 +19,7 @@ const HOT = new Color("#c4221e");
 const COLD = new Color("#131313");
 
 type Logo = {
-  shot: Shot;
+  entry: Entry;
   mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
   ink: ReturnType<typeof createInk>;
   a: number;
@@ -46,8 +46,8 @@ function solidLogo(svg: SVGElement) {
 }
 
 /**
- * The skills. The bullet fires each logo out of the line it draws: red hot, tumbling over the
- * paper, cold when it lands. There the real logo takes over. Under the cursor they lift off again.
+ * The skills. The cursor types each logo out of the line it draws: red at first, tumbling over the
+ * paper, black when it lands. There the real logo takes over. Under the cursor they lift off again.
  */
 export function createLogos(environment: Texture, wear: Texture) {
   const scene = new Scene();
@@ -73,7 +73,7 @@ export function createLogos(environment: Texture, wear: Texture) {
   };
   const leave = () => (pointer.over = false);
   const tap = (event: PointerEvent) => {
-    const logo = logos.find(({ shot }) => shot.item.contains(event.target as Node));
+    const logo = logos.find(({ entry }) => entry.item.contains(event.target as Node));
     if (!logo || logo.p < 1) return;
     logo.tapped = 0.75;
     logo.spin += Math.PI * 2;
@@ -82,9 +82,9 @@ export function createLogos(environment: Texture, wear: Texture) {
   window.addEventListener("pointerdown", tap, { passive: true });
   document.documentElement.addEventListener("pointerleave", leave);
 
-  const release = ({ shot }: Logo) => {
-    shot.logo.style.opacity = "";
-    shot.item.style.removeProperty("--in");
+  const release = ({ entry }: Logo) => {
+    entry.logo.style.opacity = "";
+    entry.item.style.removeProperty("--in");
   };
 
   return {
@@ -102,15 +102,15 @@ export function createLogos(environment: Texture, wear: Texture) {
         mesh.castShadow = true;
         mesh.visible = false;
         scene.add(mesh);
-        known.set(svg, { shot: null!, mesh, ink, a: rand(), b: rand(), c: rand(), p: 0, lift: 0, hot: 0, spin: 0, touched: false, tapped: 0 });
+        known.set(svg, { entry: null!, mesh, ink, a: rand(), b: rand(), c: rand(), p: 0, lift: 0, hot: 0, spin: 0, touched: false, tapped: 0 });
       }
     },
-    /** After the page was measured. Without shots the page simply shows its logos. */
-    place(shots: Shot[]) {
+    /** After the page was measured. Without entries the page simply shows its logos. */
+    place(entries: Entry[]) {
       logos.forEach(release);
-      logos = shots.map((shot) => Object.assign(known.get(shot.logo)!, { shot })).sort((a, b) => a.shot.turn - b.shot.turn);
+      logos = entries.map((entry) => Object.assign(known.get(entry.logo)!, { entry })).sort((a, b) => a.entry.turn - b.entry.turn);
       if (!logos.length) return;
-      const [xs, ys] = [logos.map(({ shot }) => shot.to[0]), logos.map(({ shot }) => shot.to[1])];
+      const [xs, ys] = [logos.map(({ entry }) => entry.to[0]), logos.map(({ entry }) => entry.to[1])];
       middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
       const spread = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 190;
       const lens = light.shadow.camera;
@@ -119,7 +119,7 @@ export function createLogos(environment: Texture, wear: Texture) {
       lens.updateProjectionMatrix();
       changed = true;
     },
-    /** Once per frame: true while anything moves. A shot runs by itself once the bullet has set it off. */
+    /** Once per frame: true while anything moves. A logo flies by itself once the cursor has set it off. */
     step(seconds: number) {
       if (!logos.length) return false;
       const scroll = contentScroll();
@@ -129,16 +129,16 @@ export function createLogos(environment: Texture, wear: Texture) {
       changed = false;
       wait = Math.max(0, wait - seconds);
       for (const logo of logos) {
-        const { shot } = logo;
-        const goal = shot.fired ? 1 : 0;
+        const { entry } = logo;
+        const goal = entry.typed ? 1 : 0;
         const before = [logo.p, logo.lift, logo.hot, logo.spin];
         if (!seen) Object.assign(logo, { p: goal, lift: 0, hot: 0, spin: 0, tapped: 0, touched: false });
         else if (goal && !logo.p && wait > 0) moving = true;
         else {
           if (goal && !logo.p) wait += GAP;
           logo.p = goal ? Math.min(1, logo.p + seconds / FLY) : Math.max(0, logo.p - seconds / BACK);
-          const [dx, dy] = [pointer.x - shot.to[0], pointer.y - (shot.to[1] - scroll)];
-          const away = pointer.over ? Math.hypot(dx, dy) / shot.size : Infinity;
+          const [dx, dy] = [pointer.x - entry.to[0], pointer.y - (entry.to[1] - scroll)];
+          const away = pointer.over ? Math.hypot(dx, dy) / entry.size : Infinity;
           const landed = logo.p === 1;
           const touched = landed && away < 0.75;
           if (touched && !logo.touched) logo.spin += Math.PI * 2;
@@ -169,22 +169,22 @@ export function createLogos(environment: Texture, wear: Texture) {
     update(toScreen: (x: number, y: number) => [number, number]) {
       let any = false;
       const scroll = contentScroll();
-      for (const { shot, mesh, ink, a, b, c, p, lift, hot, spin } of logos) {
+      for (const { entry, mesh, ink, a, b, c, p, lift, hot, spin } of logos) {
         const flying = p > 0 && p < 1;
         const up = p === 1 && lift > 0;
         mesh.visible = flying || up;
         any ||= mesh.visible;
         const hidden = p < 1 || up ? "0" : "";
-        if (shot.logo.style.opacity !== hidden) shot.logo.style.opacity = hidden;
+        if (entry.logo.style.opacity !== hidden) entry.logo.style.opacity = hidden;
         const name = String(Math.round(ramp(p, 0.6, 0.9) * 100) / 100);
-        if (shot.item.style.getPropertyValue("--in") !== name) shot.item.style.setProperty("--in", name);
+        if (entry.item.style.getPropertyValue("--in") !== name) entry.item.style.setProperty("--in", name);
         if (!mesh.visible) continue;
 
-        const { size } = shot;
-        const [tx, ty] = toScreen(...shot.to);
+        const { size } = entry;
+        const [tx, ty] = toScreen(...entry.to);
         let thick: number;
         if (flying) {
-          const [fx, fy] = toScreen(...shot.from);
+          const [fx, fy] = toScreen(...entry.from);
           const air = Math.min(1, p / TOUCH);
           const rest = clamp((p - TOUCH) / (1 - TOUCH), 0, 1);
           const left = 1 - air;
@@ -200,10 +200,10 @@ export function createLogos(environment: Texture, wear: Texture) {
         } else {
           // It leans towards the cursor, more the further away the cursor is.
           const lean = (value: number) => clamp(value / (2.4 * size), -1, 1) * 0.75 * lift;
-          const over = pointer.over && !shot.item.matches(":active");
+          const over = pointer.over && !entry.item.matches(":active");
           thick = ramp(lift, 0, 0.35);
           mesh.position.set(tx, ty, lift * 0.85 * size + thick * DEPTH * size);
-          mesh.rotation.set(over ? lean(pointer.y - (shot.to[1] - scroll)) : 0, (over ? lean(pointer.x - shot.to[0]) : 0) + spin, 0);
+          mesh.rotation.set(over ? lean(pointer.y - (entry.to[1] - scroll)) : 0, (over ? lean(pointer.x - entry.to[0]) : 0) + spin, 0);
           mesh.scale.setScalar(size);
           mesh.material.color.lerpColors(COLD, HOT, hot);
           ink.solid = ramp(lift, 0, 0.3);
