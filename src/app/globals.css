@@ -150,7 +150,7 @@ body:has(.hero-track) > .header { display: none; }
 }
 .hero-track[data-story="off"] { height: auto; }
 
-/* Wide screens: About and Work stand still for a while. The extra scrolling belongs to the Jack. */
+/* Wide screens: About and Work stand still for a while. The extra scrolling belongs to the ember. */
 @media (min-width: 900px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .hold > :first-child { position: sticky; top: var(--header); }
   .hold::after { content: ""; display: block; height: 90svh; }
@@ -194,7 +194,7 @@ body:has(.hero-track) > .header { display: none; }
 /* The canvas shows an exact copy from the first scroll on. Transparent, not hidden, so screen readers keep the text. */
 .hero[data-act="3d"] :is(.hero-copy, .hero-field) { opacity: 0; }
 
-/* Fixed, so the Jack can leave the hero and lead on to the next section. */
+/* Fixed, so the ember can leave the hero and lead on to the next section. */
 .hero-canvas { position: fixed; z-index: 4; top: 0; left: 0; width: 100%; height: 100lvh; pointer-events: none; }
 @media (max-height: 500px), (prefers-reduced-motion: reduce) {
   .hero-canvas { position: absolute; height: 100%; }
@@ -255,7 +255,7 @@ body:has(.hero-track) > .header { display: none; }
 /* ---------- Selected projects ---------- */
 
 /*
-  A red sheet with the heading lies over the projects until the Jack unzips it, see
+  A red sheet with the heading lies over the projects until the ember burns it open, see
   story/rip.ts. Without scripts or motion the sheet is simply the heading above them.
   What is behind it, and the pages of the projects, are in projects.css.
 */
@@ -288,8 +288,9 @@ body:has(.hero-track) > .header { display: none; }
   .strip-top.is-whole .strip-face { clip-path: none !important; }
   .strip-bottom.is-whole, .is-whole .strip-shade { visibility: hidden; }
   .strip .cover-sheet { position: absolute; top: 0; }
-  /* Pale fibres, but only as far as the Jack has come. */
-  .strip-edge { background: linear-gradient(90deg, #faf7ef var(--torn), transparent 0); }
+  /* Charred, but only as far as the ember has come, and still glowing right behind it. */
+  .strip-edge { background: linear-gradient(90deg, #1b0e0b calc(var(--torn) - min(420px, 58vw)), #8f1d10 calc(var(--torn) - min(250px, 34vw)), #ef5a1e calc(var(--torn) - min(110px, 14vw)), #ffc46b var(--torn), transparent 0); }
+  .strip .strip-char { position: absolute; left: 0; width: clamp(0px, var(--torn), 100%); transform-origin: 0 0; background: linear-gradient(rgb(26 8 6 / 0), rgb(26 8 6 / 0.82) 50%, rgb(26 8 6 / 0)); }
   .strip-shade { inset: auto 0; transform-origin: 0 0; background: linear-gradient(rgb(17 17 17 / 0.5), rgb(17 17 17 / 0)); }
 }
 
@@ -298,7 +299,7 @@ body:has(.hero-track) > .header { display: none; }
 .contact { border-bottom: 1px solid var(--ink); overflow: clip; }
 .contact-copy { padding: 44px var(--gutter) 0; }
 .full-stop { position: relative; color: var(--red); opacity: var(--in, 1); }
-/* The Jack lands here: one ring runs out over the paper, like the snap it began with. */
+/* The ember lands here: one ring runs out over the paper, like the snap it began with. */
 .full-stop::after { content: ""; position: absolute; left: 50%; bottom: 0.26em; width: 0.2em; height: 0.2em; margin: 0 0 -0.1em -0.1em; border: 1px solid var(--ink); border-radius: 50%; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) { .full-stop[data-landed]::after { animation: landing 0.9s cubic-bezier(0.16, 1, 0.3, 1); } }
 @keyframes landing { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(16); } }

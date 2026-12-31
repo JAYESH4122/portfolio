@@ -5,7 +5,7 @@ import { carded, ProjectCards } from "./Projects";
 import { RipStage } from "./RipStage";
 import { Stamp } from "./Stamp";
 
-/** The Jack cuts the sheet open, and every project is there at once. */
+/** The ember burns the sheet open, and every project is there at once. */
 export function Work() {
   return (
     <section className="work" id="work" aria-labelledby="work-title">

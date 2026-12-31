@@ -1,15 +1,16 @@
 import {
-  DirectionalLight, Euler, Group, MathUtils, Matrix4, Mesh, PlaneGeometry, Quaternion, Scene, ShadowMaterial, Vector3, type WebGLRenderer,
+  DirectionalLight, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, Vector3, type WebGLRenderer,
 } from "three";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
 import { contentScroll, createPagePath, flightScroll, type PagePath } from "@/story/page-path";
-import { createCards, paintDeck, paintJack } from "@/three/cards";
+import { createBlaze, createBurn, createEmber, createGlow, createSparks, createWall, scorch, type Spark } from "@/three/fire";
 import { createHeadline } from "@/three/headline";
-import { createInk } from "@/three/ink";
+import { createBurntShadow, createInk } from "@/three/ink";
 import { createLetter, measureLetters, type Letter } from "@/three/letters";
+import { loadCase } from "@/three/lighter";
 import { createLogos } from "@/three/logos";
-import { ramp, type V3 } from "@/three/motion";
+import { ramp, random, type V3 } from "@/three/motion";
 import { createPageFlight } from "@/three/page-flight";
 import { paintText } from "@/three/paint";
 import type { View } from "@/three/stage";
@@ -17,12 +18,12 @@ import { createKeyLight, createStudio, KEY } from "@/three/studio";
 import { loadWear } from "@/three/wear";
 import { WindowCamera } from "@/three/window-camera";
 import { createCamera } from "./camera";
-import { createField } from "./field";
+import { createEmbers } from "./embers";
 import { loadFrames, PHOTO } from "./frames";
+import { createLighterAct, layout, type Stage } from "./lighter-act";
 import { createPerson, PERSON } from "./person";
 import { createRipple } from "./ripple";
 import { createPose } from "./timing";
-import { createTrick, layout, type Stage } from "./trick";
 
 const { clamp, damp, lerp } = MathUtils;
 /** Letter size, in CSS pixels, that the letters' depth was set for. */
@@ -44,7 +45,7 @@ const SINK = 0.3;
  * Moments that together show every part once. They are drawn out of sight while the page is at
  * rest, so no part costs a long frame when it first appears.
  */
-const PREPARE = [0.3, 0.45, 0.6, 0.8, 1.1, 1.35, 1.6, TIME.blow + 0.08, TIME.over + 0.02, 2.2, 2.4, 2.65, 2.8];
+const PREPARE = [0.3, 0.41, 0.5, 0.62, 0.8, 1, 1.2, 1.4, 1.7, TIME.over + 0.02, 2.2, 2.4, 2.65, 2.8];
 
 /**
  * One continuous shot. At story time 0 the canvas shows exactly what the HTML
@@ -65,8 +66,9 @@ export async function createHeroView(
   const pose = createPose(photos);
   // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
   const paper = new Mesh(new PlaneGeometry(9000, 9000), new ShadowMaterial({ color: "#111111", depthWrite: false }));
-  const [wear, person] = await Promise.all([
+  const [wear, engraving, person] = await Promise.all([
     loadWear(),
+    loadCase(),
     createPerson(photo, { set: photos, ...frames }, paper.material),
     document.fonts.ready,
     // Nothing is measured while the entrance is still playing. The scroll cue never stops, so it is not waited for.
@@ -93,20 +95,24 @@ export async function createHeroView(
   fill.position.set(1, 0.15, 0.55);
   paper.receiveShadow = true;
   paper.renderOrder = -4;
-  const field = createField(RED);
+  const field = createWall(RED);
   const ripple = createRipple();
-  // One card for every skill, and me as the Jack.
-  const { fontFamily } = getComputedStyle(title);
-  const deck = await paintDeck(renderer, [...document.querySelectorAll(".skills")], fontFamily);
-  const court = paintJack(renderer, photo, fontFamily);
-  const cards = createCards(deck.sheet, deck.skills + 1, neutral);
-  const jack = createCards(court, 1, neutral);
-  // Behind the shadows on the wall, like the wall they were.
-  cards.mesh.renderOrder = jack.mesh.renderOrder = -5;
-  scene.add(sun, sun.target, fill, paper, field.mesh, person.mesh, cards.mesh, jack.mesh);
-  const flightScene = createPageFlight(neutral, court);
+  const act = createLighterAct(neutral, wear, engraving);
+  // The fire in the name: what it eats, its flames, its light on the wall, and what flies up.
+  const burn = createBurn();
+  const burntShadow = createBurntShadow(burn);
+  const blaze = createBlaze(burn);
+  const heat = createGlow();
+  const sparks = createSparks(120);
+  const ember = createEmber(RED);
+  ember.group.visible = false;
+  scene.add(sun, sun.target, fill, paper, field.mesh, person.mesh, blaze.mesh, heat.mesh, sparks.mesh, ember.group, ...act.objects);
+  const flightScene = createPageFlight(RED);
   const logos = createLogos(neutral, wear);
   await logos.build(document.querySelectorAll<SVGElement>(".skill-logo"));
+
+  // Flakes of ash take their colour from how hot they are, not from the light.
+  const emberPaint = new MeshBasicMaterial({ toneMapped: false });
 
   /** Everything that is measured from the page, rebuilt when its size changes. */
   const build = () => {
@@ -122,11 +128,12 @@ export async function createHeroView(
     const fontSize = parseFloat(getComputedStyle(title).fontSize);
     const unit = fontSize / DESIGN_SIZE;
     const depth = 62.6 * unit;
-    const ink = createInk(neutral, wear, fontSize);
+    const ink = createInk(neutral, wear, fontSize, burn);
     const dotInk = ink.clone(0.9, 0.6, "#b2241f", RED);
     const letters: Letter[] = measureLetters(title).map((item) => {
       const letter = createLetter(item, fontSize, depth, (item.char === "." ? dotInk : ink).material);
       const [x, y] = page(letter.x, letter.y);
+      if (item.char !== ".") letter.mesh.customDepthMaterial = burntShadow;
       return { ...letter, x, y };
     });
     const black = letters.filter((_, i) => i !== FULL_STOP);
@@ -159,12 +166,23 @@ export async function createHeroView(
     const [left, top] = page(area.left, area.top);
     const over = 0.12 * width;
     const red = { left: phone ? left - over : left, top: phone ? top : top + over, right: left + area.width + over, bottom: top - area.height - over };
-    field.place(red, wall + 0.5, distance);
+    field.place(red, wall + 0.5, distance, 0.16 * box.height);
 
-    // --- The trick. The camera shows it.
+    // --- The lighter. The camera follows it.
     const fingers = new Vector3(turned.x + photos.fingers.x * turned.size, turned.y - photos.fingers.y * turned.size, 0);
-    const stage: Stage = { phone, field: red, behind: wall + 0.5, distance, fingers, words, depth, ground: height / 2 - box.height, width };
+    const dot = letters[FULL_STOP];
+    const stage: Stage = { phone, fingers, words, dot: { x: dot.x, bottom: dot.y - dot.height / 2 }, depth, wall, hero: box.height, middle: height / 2 - box.height / 2 };
     const spots = layout(stage);
+    act.place(stage);
+
+    // --- The wall burns from behind the flame outwards.
+    const k = 1 + (wall + 0.5) / distance;
+    const lit = { x: (spots.hand.x + 40 * spots.hand.size) * k, y: (spots.hand.y + 90 * spots.hand.size) * k };
+    const wide = 0.15 * box.height;
+    field.burn.from.value.set(lit.x, lit.y);
+    field.burn.size.value = wide;
+    const corners = [red.left, red.right].flatMap((cx) => [red.top, red.bottom].map((cy) => scorch(cx * k, cy * k, lit, wide)));
+    const wallFire = [-0.9 * wide, Math.max(...corners) + 0.6 * wide + 0.3 * box.height];
     const path = createCamera({
       phone, width, height, hero: box.height, distance, words, spots,
       person: { left: turned.x + REACH.left * turned.size, top: turned.y - REACH.top * turned.size - (phone ? SINK * box.height : 0) },
@@ -174,11 +192,11 @@ export async function createHeroView(
 
     paper.position.z = -wall;
 
-    // --- What casts shadows: the name and the cards. The map is just fine enough for that.
-    const { fan } = spots;
-    const [low, far] = [fan.y + Math.cos(fan.open) * fan.reach - fan.card, Math.max(spots.jack.x + spots.jack.w * 0.6, words.right + 0.8 * tall)];
-    const near = words.left - 0.8 * tall;
-    const reach = { x: (near + far) / 2, y: (words.top + 0.6 * tall + low) / 2, spread: Math.max(far - near, words.top + 0.6 * tall - low) * 0.56 };
+    // --- What casts shadows: the name, the lighter and the embers. The map is just fine enough for that.
+    const { hand, alone } = spots;
+    const [near, far] = [words.left - 0.8 * tall, Math.max(hand.x + 110 * hand.size, words.right + 0.8 * tall)];
+    const [high, low] = [Math.max(words.top + 0.6 * tall, hand.y + 100 * hand.size), Math.min(spots.under.y - 90 * spots.under.size, alone.y - 90 * alone.size)];
+    const reach = { x: (near + far) / 2, y: (high + low) / 2, spread: Math.max(far - near, high - low) * 0.56 };
     const map = reach.spread > 420 ? 1024 : 512;
     if (sun.shadow.mapSize.x !== map) {
       sun.shadow.mapSize.setScalar(map);
@@ -197,14 +215,39 @@ export async function createHeroView(
     });
 
     // --- Where it all ends: the headline of About.
-    const headline = createHeadline(about, ink, neutral, distance, width - 6);
-    const trick = createTrick(deck, cards, jack, stage, headline.dealt);
+    const headline = createHeadline(about, ink, neutral, distance);
+
+    // --- The fire in the name starts under the full stop.
+    const from = { x: dot.x, y: dot.y - dot.height * 0.3 };
+    const ragged = 0.42 * tall;
+    burn.from.value.set(from.x, from.y);
+    burn.size.value = ragged;
+    const embers = createEmbers(black, depth, tall, tall / (phone ? 11 : 13), emberPaint, from, ragged, headline.goals);
+    scene.add(embers.mesh);
+    blaze.place(words, 6);
+    const rand = random(31);
+    sparks.set(Array.from({ length: 120 }, (_, i): Spark => {
+      const angle = Math.PI * (0.25 + 0.5 * rand());
+      const fly = { vz: rand() * 0.6 * tall, fall: 0, swirl: rand() * 9, rate: 0.5 + 0.7 * rand() };
+      // A third of them come off the wall, the others off the name.
+      if (i % 3 === 0) {
+        const [sx, sy] = [lerp(red.left + over, Math.min(red.right, width / 2), rand()), lerp(red.bottom + over, red.top, rand() * 0.8)];
+        const share = (scorch(sx * k, sy * k, lit, wide) - wallFire[0]) / (wallFire[1] - wallFire[0]);
+        const far = (0.12 + 0.3 * rand()) * box.height;
+        return { ...fly, x: sx, y: sy, z: -wall * 0.8, vz: 0, start: lerp(TIME.field[0], TIME.field[1], share ** (1 / 1.3)), life: 0.11, vx: Math.cos(angle) * far, vy: Math.sin(angle) * far, size: (0.003 + 0.005 * rand()) * box.height };
+      }
+      const cell = embers.cells[Math.floor(rand() * embers.cells.length)];
+      const far = (0.5 + 1.1 * rand()) * tall;
+      return { ...fly, x: cell.x, y: cell.y, z: 4, start: cell.start, life: 0.2, vx: Math.cos(angle) * far, vy: Math.sin(angle) * far, size: (0.012 + 0.024 * rand()) * tall };
+    }));
     return {
-      phone, width, height, box, distance, tall, ink, dotInk, letters, role, rest, turned, wall, path, range, answers, headline, trick, reach, heroHeight: box.height,
-      /** How wide the Jack is on its way down the page. */
-      size: phone ? 30 : clamp(width * 0.032, 34, 54),
+      phone, width, height, box, distance, tall, ink, dotInk, letters, role, rest, turned, wall, path, range, answers, headline, reach, dot, depth, wallFire, embers, words, heroHeight: box.height,
+      /** How large the ember is on its way down the page. */
+      size: phone ? 15 : clamp(width * 0.0165, 18, 28),
       dispose() {
         scene.remove(group);
+        embers.mesh.removeFromParent();
+        embers.dispose();
         letters.forEach(({ mesh }) => mesh.geometry.dispose());
         role.geometry.dispose();
         role.material.map?.dispose();
@@ -270,9 +313,6 @@ export async function createHeroView(
   /** Everything a frame of the page part depends on. */
   const moment = () => `${window.scrollY} ${state.scroll.toFixed(2)} ${state.now}`;
   const target = new Vector3();
-  const turn = new Quaternion();
-  const upright = new Quaternion();
-  const euler = new Euler();
 
   const aimLight = (at: Vector3, spread: number) => {
     sun.target.position.copy(at);
@@ -287,7 +327,7 @@ export async function createHeroView(
 
   /**
    * From the hero's space into the page's, so that everything looks exactly the same through the
-   * resting camera. From TIME.over on the cards live there.
+   * resting camera. From TIME.over on the embers live there.
    */
   const toPage = new Matrix4();
   const bridge = (focus: number, lift: number) => {
@@ -326,7 +366,7 @@ export async function createHeroView(
       size = next;
       cast = seen = "";
     },
-    render(_renderer, time) {
+    render(_renderer, time, delta) {
       const { now: t, wave } = state;
       if (stale) measurePage();
       // The canvas stays put when the hero is let go, so its picture is lifted along with it.
@@ -334,7 +374,7 @@ export async function createHeroView(
       const lift = Math.max(0, top - hero.getBoundingClientRect().top);
       const onPage = (left: number, y: number): [number, number] => [left - set.box.left - set.width / 2, set.height / 2 - (y - top)];
 
-      // --- The page after the hero: dividers, lists, cards and the full stop follow the Jack.
+      // --- The page after the hero: dividers, lists, cards and the full stop follow the ember.
       const along = page ? page.distance(state.scroll) : 0;
       page?.update(along, state.scroll);
       const drawFlight = () => {
@@ -348,7 +388,7 @@ export async function createHeroView(
           renderer.clearDepth();
           renderer.render(logos.scene, pageCamera);
         }
-        flightScene.update(page, along, set.headline.seat, set.size, (x, y) => onPage(x, y - flown), set.distance);
+        flightScene.update(page, along, set.headline.seat, set.size, (x, y) => onPage(x, y - flown), set.distance, time, delta);
         renderer.clearDepth();
         renderer.render(flightScene.scene, pageCamera);
       };
@@ -358,18 +398,16 @@ export async function createHeroView(
         drawFlight();
         return;
       }
-      const { letters, tall, headline, trick, width, height, rest, turned } = set;
+      const { letters, tall, headline, embers, dot, depth, width, height, rest, turned } = set;
 
       // Until the first scroll the name is the real text; the letters then start as its exact copy.
-      const act = t > 0.004 ? "3d" : "page";
-      if (hero.dataset.act !== act) hero.dataset.act = act;
+      const drawn = t > 0.004 ? "3d" : "page";
+      if (hero.dataset.act !== drawn) hero.dataset.act = drawn;
 
       const view = set.path.pose(t);
       camera.look(0, 0, view.slice(0, 3) as V3, view.slice(3, 6) as V3, view[6], lift);
 
-      // --- The wall steps back once the last cards have left it, so they can fly behind the name, and comes back after them.
-      const wall = lerp(set.wall, Math.max(set.wall, trick.room), ramp(t, 0.6, 0.78) * (1 - ramp(t, TIME.blow + 0.04, TIME.pin)));
-      paper.position.z = -wall;
+      const { wall } = set;
 
       // --- Him, in front of the wall. His shadow falls away from the cursor.
       const here = t < TIME.gone;
@@ -384,7 +422,11 @@ export async function createHeroView(
       }
       person.shadow = here ? SHADE * (1 - ramp(t, TIME.leave[1] - 0.09, TIME.leave[1])) : 0;
 
-      field.mesh.visible = t < TIME.field[0];
+      // --- The wall burns.
+      const [catches, gone] = TIME.field;
+      field.mesh.visible = t < gone;
+      field.time = time;
+      field.burn.front.value = t < catches ? -1e5 : lerp(set.wallFire[0], set.wallFire[1], ((t - catches) / (gone - catches)) ** 1.3);
 
       // --- Letters: thickness, and one tremble as the ripple goes by.
       const solid = ramp(t, ...TIME.solid);
@@ -396,34 +438,58 @@ export async function createHeroView(
         letter.mesh.position.set(letter.x, letter.y, answer * 0.02 * tall);
         letter.mesh.rotation.set(answer * 0.05, answer * 0.075, 0);
         letter.mesh.scale.z = Math.max(solid, 0.0001);
-        letter.mesh.visible = act === "3d";
+        letter.mesh.visible = drawn === "3d" && (i === FULL_STOP ? t < TIME.touch : t < TIME.burn[1] + 0.01);
       });
       set.role.material.opacity = 1 - ramp(wave, TIME.field[0] - 0.02, TIME.field[0] + 0.08);
-      set.role.visible = act === "3d" && set.role.material.opacity > 0;
+      set.role.visible = drawn === "3d" && set.role.material.opacity > 0;
 
-      // --- The cards. In the end they belong to the page: each becomes a letter of the headline, and the Jack sits down behind it.
+      // --- The fire in the name.
+      act.update(t, wave, time);
+      const [lights, out] = TIME.burn;
+      const burning = ramp(t, lights - 0.02, lights + 0.1) * (1 - ramp(t, out, out + 0.09));
+      burn.front.value = embers.front(t);
+      blaze.update(time, burning);
+      heat.strength = 0.4 * burning * (0.92 + 0.08 * Math.sin(time * 9));
+      heat.mesh.position.set((set.words.left + set.words.right) / 2, set.words.top, -wall + 1.2);
+      heat.mesh.scale.set((set.words.right - set.words.left) * lerp(0.8, 1.7, ramp(t, lights, out)), 3.4 * tall, 1);
+      if (burning > 0) {
+        act.lamp.intensity = Math.max(act.lamp.intensity, burning * 2.2 * tall);
+        act.lamp.position.lerp(target.set(dot.x, set.words.top, 0.8 * tall), burning * 0.7);
+      }
+      sparks.update(t, time);
+
+      // --- The embers. In the end they belong to the page, and become the letters of the headline.
       const paged = t >= TIME.over;
       const parent = paged ? headline.scene : scene;
-      if (cards.mesh.parent !== parent) parent.add(cards.mesh, jack.mesh);
+      if (embers.mesh.parent !== parent) parent.add(embers.mesh);
+      if (ember.group.parent !== parent) parent.add(ember.group);
       if (paged) bridge(camera.position.distanceTo(target.set(view[3], view[4], view[5])), lift);
       const onHeadline = (x: number, y: number) => onPage(x, y - contentScroll());
-      headline.update(t, paged ? target.set(view[3], view[4], -wall).applyMatrix4(toPage).z : 0);
-      trick.update(t, time, paged ? toPage : null, onHeadline, headline.print);
-      trick.jack(t, time, paged ? toPage : null, (pose, look) => {
-        if (!paged) return;
+      embers.update(t, time, paged ? toPage : null, onHeadline, headline.thick);
+      headline.update(t, (x, y) => onPage(x, y), paged ? target.set(view[3], view[4], -wall).applyMatrix4(toPage).z : 0);
+
+      // --- The full stop. It catches fire first, does not burn up, and ends the headline.
+      ember.group.visible = t >= TIME.touch && t < TIME.page;
+      if (ember.group.visible) {
+        const rise = ramp(t, out - 0.08, TIME.over + 0.05);
+        const at = ember.group.position.set(dot.x + 0.2 * tall * Math.sin(rise * 3), dot.y + 0.95 * tall * rise, -depth / 2 + 0.9 * tall * rise);
+        ember.group.scale.setScalar(1);
         const { seat } = headline;
-        const go = ramp(t, TIME.over, TIME.land[1] - 0.03);
-        const [x, y] = onHeadline(seat.x, seat.y);
-        pose.place.lerp(target.set(x, y, 3), go);
-        pose.place.z += Math.sin(Math.PI * go) * 1.1 * tall;
-        pose.turn.slerp(upright, go).multiply(turn.setFromEuler(euler.set(0, 0, -Math.PI * 2 * go)));
-        [pose.w, pose.h] = [lerp(pose.w, seat.w, go), lerp(pose.h, seat.h, go)];
-        look.lit = 0.45;
-      });
+        const go = paged ? ramp(t, TIME.over, TIME.land[1] - 0.03) : 0;
+        if (paged) {
+          at.applyMatrix4(toPage);
+          const [x, y] = onHeadline(seat.x, seat.y);
+          at.lerp(target.set(x, y, 3), go);
+          at.x -= Math.sin(Math.PI * go) * 0.25 * tall;
+          at.z += Math.sin(Math.PI * go) * 0.5 * tall;
+        }
+        const hot = ramp(t, TIME.touch, TIME.burn[0] + 0.02);
+        ember.pose(lerp(dot.width, seat.w, go), lerp(dot.height, seat.h, go), lerp(depth, seat.w * 0.6, go), hot * lerp(1, 0.75, go), hot * (1 - ramp(go, 0.8, 1)), 0.25 * Math.sin(Math.PI * go), time);
+      }
 
       // --- Shadows. The light stands still over everything that casts one.
       aimLight(target.set(set.reach.x, set.reach.y, 0), set.reach.spread);
-      const moving = t > TIME.field[0] && t < TIME.over + 0.02;
+      const moving = t > TIME.enter[0] && t < TIME.over + 0.02;
       const casting = `${set.width} ${solid.toFixed(3)} ${moving ? `${t.toFixed(4)} ${time}` : t > 1}`;
       // --- First the hero, down to its lower edge ...
       const edge = Math.max(0, Math.round(set.heroHeight - lift));
@@ -445,7 +511,7 @@ export async function createHeroView(
           camera.layers.set(0);
         }
       }
-      // ... and then, on the page itself, the cards and the headline they are dealt as.
+      // ... and then, on the page itself, the embers and the headline they become.
       if (headline.active(t)) {
         renderer.shadowMap.autoUpdate = true;
         renderer.setScissor(0, 0, width, height);
@@ -462,7 +528,7 @@ export async function createHeroView(
       story.step(now);
       const t = state.now;
       const firing = logos.step(seconds);
-      if (t >= TIME.end) return !stale && !firing && moment() === last;
+      if (t >= TIME.end) return !stale && !firing && !flightScene.burning && moment() === last;
       // The photos wait on the graphics card before they are needed.
       const uploaded = t < TIME.gone && frames.upload(renderer);
       if (t > 0 || uploaded || !calm) calm = now + 500;
@@ -474,11 +540,9 @@ export async function createHeroView(
         eased.x = damp(eased.x, pointer.x, 2.6, seconds);
         eased.y = damp(eased.y, pointer.y, 2.6, seconds);
       }
-      // The cards never quite stand still, except in the page.
-      const alive = snapping || (t > TIME.field[0] && t < TIME.over);
-      // While he raises his hand, a new photo is the only change there is.
-      const quiet = t > TIME.solid[1] && t < TIME.field[0] - 0.02;
-      const place = quiet ? set.path.pose(t).map((value) => value.toFixed(2)) : `${t} ${window.scrollY}`;
+      // The lighter floats and the fire flickers, except in the page.
+      const alive = snapping || (t > TIME.enter[0] && t < TIME.page) || flightScene.burning;
+      const place = `${t} ${window.scrollY}`;
       const next = `${place} ${state.wave} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size}`;
       const same = !stale && !alive && !firing && next === seen;
       seen = next;
@@ -494,7 +558,7 @@ export async function createHeroView(
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();
-      [frames, person, field, cards, jack, deck.sheet.map, court.map, ripple].forEach((item) => item.dispose());
+      [frames, person, field, act, burntShadow, blaze, heat, sparks, ember, emberPaint, engraving, ripple].forEach((item) => item.dispose());
       [paper.geometry, paper.material, wear, warm, neutral, sun].forEach((item) => item.dispose());
     },
   };

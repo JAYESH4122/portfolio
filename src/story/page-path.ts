@@ -4,7 +4,7 @@ import { isHeld, OPENED, RIP, ripHold, tearLine, tipAt } from "./rip";
 
 type Point = [x: number, y: number];
 
-/** A logo the Jack throws out of the line it draws, in page positions. */
+/** A logo the ember throws out of the line it draws, in page positions. */
 export type Entry = { item: HTMLElement; logo: SVGElement; from: Point; to: Point; size: number; turn: number; thrown: boolean };
 
 /** Lines with rounded corners, measured by the distance along them. */
@@ -70,14 +70,14 @@ export function contentScroll() {
   return window.scrollY - (hold ? heldBy(hold) : 0);
 }
 
-/** The same without the hold of the projects, too: for the Jack, whose way knows neither. */
+/** The same without the hold of the projects, too: for the ember, whose way knows neither. */
 export function flightScroll() {
   const track = document.querySelector<HTMLElement>(".rip-track");
   return contentScroll() - (track ? ripHold(track).held : 0);
 }
 
 /**
- * The Jack's way through About, Work and Contact, taken from where the real
+ * The ember's way through About, Work and Contact, taken from where the real
  * elements are. `startScroll` = scroll position at which it leaves the headline, `size` = how wide it is. All page effects are worked out from how far it has come.
  */
 export function createPagePath(start: Point, startScroll: number, size: number) {
@@ -256,7 +256,7 @@ export function createPagePath(start: Point, startScroll: number, size: number) 
         write(title, "--in", ramp(share, place * 0.8, place * 0.8 + 0.2));
         for (const item of entries) item.entry.thrown = share >= item.share;
       }
-      // The section line grows both ways from where the Jack meets it.
+      // The section line grows both ways from where the ember meets it.
       if (rule) write(about, "--draw", Math.min(1, Math.max(0, (nose - rule[0] + 60) / two.left)));
       if (held) {
         // The tear is exactly where the tip is. Once that has left, it runs on until all is open.

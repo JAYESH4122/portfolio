@@ -14,24 +14,28 @@ export const TIME = {
   solid: [0.03, 0.2],
   /** The ripple runs over the name. */
   ripple: [0.39, 0.55],
-  /** The red wall behind him comes off as cards, from his fingers outwards, and whirls round the name. */
-  field: [0.4, 0.76],
+  /** The lighter comes down over his hand while he raises it, and flips open. */
+  enter: [0.08, 0.31],
+  open: [0.318, 0.372],
+  /** The red wall behind him catches fire and burns away. */
+  field: [0.42, 0.75],
   /** The camera leaves him. From `gone` on he is not drawn at all. */
-  leave: [0.5, 0.68],
+  leave: [0.52, 0.68],
   gone: 0.684,
-  /** The deck opens as a fan below the name. */
-  fan: [0.96, 1.2],
-  /** One card rises out of it, goes to its place, and turns over: the Jack. */
-  pick: [1.22, 1.5],
-  reveal: [1.36, 1.56],
-  /** The deck is thrown into the air. */
-  blow: 1.76,
-  /** From here on the cards belong to the page, not to the hero. */
+  /** The lighter moves under the name and sets the full stop on fire. */
+  carry: [0.53, 0.88],
+  touch: 0.98,
+  /** The fire runs through the name, from the full stop outwards. */
+  burn: [1.03, 1.6],
+  /** The lid shuts, and the lighter comes to stand where the name was. */
+  shut: [1.56, 1.65],
+  rest: [1.64, 1.92],
+  /** From here on the embers belong to the page, not to the hero. */
   over: 1.92,
   pin: 2,
-  /** They are dealt as the headline of About. */
+  /** They settle as the headline of About. */
   land: [2.04, 2.685],
-  /** From here on the Jack flies down the page itself. */
+  /** From here on the last ember, the full stop, runs down the page itself. */
   page: 2.7,
   end: 3.25,
 } as const;
@@ -47,13 +51,13 @@ const PHONE: Beats = [
   [0.5, TIME.snap],
   // The snap, and the finished pose.
   [0.85, TIME.field[0]],
-  // The wall comes off as cards, and he leaves.
+  // The wall burns, and he leaves.
   [1.15, TIME.gone],
-  // They whirl round the name and open as a fan.
-  [1.5, TIME.pick[0]],
-  // The Jack.
-  [1.95, TIME.blow],
-  // The deck in the air.
+  // The lighter reaches the full stop.
+  [1.5, TIME.burn[0]],
+  // The name burns.
+  [2.02, TIME.shut[1]],
+  // The lighter alone.
   [2.3, TIME.pin],
   [3.3, TIME.end],
 ];
@@ -78,7 +82,7 @@ const PAST = 0.5;
 const FINGERS = 0.472;
 /**
  * The ripple belongs to the snap, so on phones it runs by itself too: it starts as the fingers
- * meet and has crossed the name before the red wall comes apart. `from` and `back` = screens where it
+ * meet and has crossed the name before the red wall burns away. `from` and `back` = screens where it
  * starts and where it is taken back, `wait` = seconds until the fingers meet, `speed` = moments
  * per second, `length` = until the last letter is calm again.
  */

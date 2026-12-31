@@ -1,24 +1,26 @@
 /**
- * The opening of Work: a sheet lies over all projects, the Jack runs across, and the
- * paper unzips behind it. The sheet is cut into upright strips above and below the tear;
+ * The opening of Work: a sheet lies over all projects, the ember runs across, and the
+ * paper burns open behind it. The sheet is cut into upright strips above and below the tear;
  * every strip is only moved and slanted, so together they bend like paper and stay cheap.
  * No three.js in here, so the sheet also opens when there is no 3D.
  */
 
 import { rough } from "./torn";
 
-/** Screens of scrolling: the Jack comes in, it leaves again, and all of it, with a moment for the cards behind the sheet. */
+/** Screens of scrolling: the ember comes in, it leaves again, and all of it, with a moment for the cards behind the sheet. */
 export const RIP = { enter: 0.08, exit: 0.5, screens: 1.15 } as const;
-/** How far behind the Jack the sheet is completely gone, in widths of the window. */
+/** How far behind the ember the sheet is completely gone, in widths of the window. */
 const TAIL = 0.62;
 /** From here on everything is open. */
 export const OPENED = RIP.enter + (RIP.exit - RIP.enter) * (1 + TAIL) + 0.02;
 
 /** The tear rises a little on its way, right through the heading, as shares of the visible height. */
 const LINE = [0.535, 0.465];
-/** Room for the torn edge and its shadow. */
+/** Room for the burnt edge and its shadow. */
 const EDGE = 16;
 const SHADE = 54;
+/** How far the heat has darkened the sheet. */
+const CHAR = 34;
 
 /** Height of the tear at `x`, from the top of the sheet. */
 export const tearLine = (x: number, width: number, view: number) => (LINE[0] + (LINE[1] - LINE[0]) * (x / width)) * view;
@@ -40,7 +42,7 @@ export function ripHold(track: HTMLElement) {
   return { held: stage.getBoundingClientRect().top - track.getBoundingClientRect().top, extra: track.offsetHeight - stage.offsetHeight };
 }
 
-/** Without a Jack to follow: how far the tear has come, in pixels. Goes on beyond the window until all is open. */
+/** Without an ember to follow: how far the tear has come, in pixels. Goes on beyond the window until all is open. */
 export const tipAt = (now: number, width: number) => ((now - RIP.enter) / (RIP.exit - RIP.enter)) * width;
 
 /** Cuts the sheet for the current size of the window. */
@@ -95,6 +97,8 @@ export function cutSheet(track: HTMLElement): Rip {
       copy.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
       copy.style.cssText = `left:${-from}px;width:${width}px`;
       face.append(copy);
+      // Along the edge the red is scorched.
+      make("strip-char", face).style.cssText = `top:${line(from) - CHAR}px;height:${2 * CHAR}px;transform:skewY(${Math.atan((line(each) - line(0)) / each)}rad)`;
       return strip;
     };
     return { bottom: half(-1), top: half(1) };
@@ -119,13 +123,13 @@ export function cutSheet(track: HTMLElement): Rip {
       cut.forEach(({ top, bottom }, i) => {
         const [a, b] = [i * each, (i + 1) * each];
         const [ga, gb] = [gap(a), gap(b)];
-        // Ahead of the Jack the upper strip shows the whole sheet: a cut would be seen as a fine line.
+        // Ahead of the ember the upper strip shows the whole sheet: a cut would be seen as a fine line.
         top.classList.toggle("is-whole", ga === 0);
         bottom.classList.toggle("is-whole", ga === 0);
         const pose = (strip: HTMLElement, reach: (x: number) => number) => {
           const [from, to] = [ga * reach(a), gb * reach(b)];
           strip.style.transform = `translateY(${from.toFixed(2)}px) skewY(${Math.atan((to - from) / each).toFixed(5)}rad)`;
-          strip.style.setProperty("--torn", `${Math.min(each + 1, Math.max(0, tip - a)).toFixed(1)}px`);
+          strip.style.setProperty("--torn", `${(tip - a).toFixed(1)}px`);
         };
         pose(top, (x) => -(line(x) + SHADE + 30));
         (top.firstElementChild as HTMLElement).style.opacity = Math.min(1, ga * 9).toFixed(2);

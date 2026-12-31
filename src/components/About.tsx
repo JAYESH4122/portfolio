@@ -1,7 +1,7 @@
 import { site } from "@/config/site";
 import { skillGroups } from "@/data/skills";
 
-/** What I stand for and what I work with. The Jack draws each line and throws the logos out of it as it passes. */
+/** What I stand for and what I work with. The ember draws each line and throws the logos out of it as it passes. */
 export function About() {
   return (
     <section className="about" id="about" aria-labelledby="about-title">
