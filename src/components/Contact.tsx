@@ -10,7 +10,7 @@ const TRAIL = [1, 2, 3, 4];
 /**
  * The end of the story: the card comes down once more, with its pattern up, and turns over. Its
  * other side is a calling card, the full stop of the headline: when it hits the paper the headline
- * springs up out of it, three flaps fall open and the address is typed. page-path.ts says how far it is,
+ * gets its shadow, three flaps fall open and the address is typed. page-path.ts says how far it is,
  * in `data-card`: "away", then "back"; without it, it lies there turned over.
  */
 export function Contact() {
