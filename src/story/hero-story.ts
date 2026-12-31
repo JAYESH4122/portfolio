@@ -80,6 +80,8 @@ const FINGERS = 0.472;
  * per second, `length` = until the last letter is calm again.
  */
 const WAVE = { from: 0.5, back: 0.48, wait: 0.17, speed: 0.32, length: 0.3 };
+/** Wide screens: the same, measured from the moment of the snap. However slowly the page is scrolled, the plain page is never left half open. */
+const WIDE_WAVE = { wait: 0.1, speed: 0.36, length: 0.26 };
 
 const read = (beats: Beats, value: number, from: 0 | 1) => {
   const to = 1 - from;
@@ -193,7 +195,13 @@ export function createHeroStory(track: HTMLElement, hero: HTMLElement) {
         state.wave = rippled ? wave : Math.min(state.now, TIME.ripple[0]);
       } else {
         at = -1;
-        state.now = state.wave = timeOf((state.scroll - top) / screen);
+        const now = (state.now = timeOf((state.scroll - top) / screen));
+        const whole = WIDE_WAVE.wait + WIDE_WAVE.length / WIDE_WAVE.speed;
+        // Coming from further down there is no wave to be seen.
+        if (now > TIME.ripple[0] + WIDE_WAVE.length) rippled = whole;
+        else rippled = Math.min(whole, Math.max(0, rippled + (real / 1000) * (now >= TIME.snap ? 1 : -3)));
+        // Scrolling can hurry it, never hold it back.
+        state.wave = rippled ? Math.max(now, TIME.ripple[0] + Math.max(0, rippled - WIDE_WAVE.wait) * WIDE_WAVE.speed) : now;
       }
       const seen = Math.min(1, Math.max(0, 1 - (state.now - 0.01) / 0.08));
       cue.style.opacity = seen === 1 ? "" : String(seen);

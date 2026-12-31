@@ -205,7 +205,7 @@ body:has(.hero-track) > .header { display: none; }
 .plain h1 { margin-top: 2px; font: 700 34px/1.15 var(--sans); letter-spacing: -0.02em; text-transform: none; }
 .plain-role { margin-top: 6px; font-size: 17px; font-weight: 500; }
 .plain-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.plain-button { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 18px; border: 1px solid #1f2328; border-radius: 6px; background: #1f2328; color: #ffffff; font-size: 15px; font-weight: 500; }
+.plain-button { cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 18px; border: 1px solid #1f2328; border-radius: 6px; background: #1f2328; color: #ffffff; font-size: 15px; font-weight: 500; }
 .plain-button:hover { opacity: 0.85; }
 .plain-photo { position: absolute; bottom: var(--below); left: 50%; width: calc(0.8 * var(--box)); height: var(--box); translate: -50% 0; border-radius: 8px 8px 0 0; background: #eef0f2; }
 /* As large as the page itself, so the same hole fits both. Only its lower strip is painted. */

@@ -1,6 +1,7 @@
 import { site } from "@/config/site";
 import { HeroScene } from "./HeroScene";
 import { Portrait } from "./Portrait";
+import { ViewWork } from "./ViewWork";
 
 /**
  * The page opens as the plainest portfolio there is: a greeting, a name, one button and a photo
@@ -25,7 +26,7 @@ export function Hero() {
             <h1 id="hero-title">{site.name}</h1>
             <p className="plain-role">{site.role}</p>
             <p className="plain-actions">
-              <a className="plain-button" href="#work">View my work</a>
+              <ViewWork />
             </p>
           </div>
           <div className="plain-photo" />

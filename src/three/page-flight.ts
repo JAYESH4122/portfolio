@@ -10,7 +10,7 @@ const HEIGHT = 34;
 const STEPS = 36;
 
 /** The card beside the text: it follows the page path a little above the paper, turning over as it goes, with its shadow. `tall` = its height in its own units. */
-export function createPageFlight(body: { geometry: BufferGeometry; material: Material }, tall: number, environment: Texture) {
+export function createPageFlight(body: { geometry: BufferGeometry; material: Material | Material[] }, tall: number, environment: Texture) {
   const brassy = false;
   const scene = new Scene();
   scene.environment = environment;
@@ -61,7 +61,7 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
       const z = MathUtils.lerp(HEIGHT, 4, land);
       flyer.position.set(...lifted(x, y, z));
       // It turns over along its way, and comes to rest face up, the size of the full stop it lands on.
-      mesh.rotation.set((distance / 58) * (1 - land), 0, 0);
+      mesh.rotation.set((distance / 84) * (1 - land), 0, 0);
       flyer.rotation.set(0, 0, heading * (1 - land) - (Math.PI / 2) * land);
       const small = (path.dot.height * 3.1) / (length * tall);
       flyer.scale.setScalar((length / 3.1) * MathUtils.lerp(1, small, land));

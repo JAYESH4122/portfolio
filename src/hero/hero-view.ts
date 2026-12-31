@@ -1,5 +1,5 @@
 import {
-  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ReplaceStencilOp, Shape, Scene, ShadowMaterial, Vector3, type Material, type WebGLRenderer,
+  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ReplaceStencilOp, Shape, SRGBColorSpace, TextureLoader, Scene, ShadowMaterial, Vector3, type Material, type WebGLRenderer,
 } from "three";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
@@ -48,7 +48,7 @@ const PREPARE = [0.3, 0.45, 0.6, 0.8, 0.98, TIME.go, TIME.go + 0.05, 1.35, TIME.
 /** How long a letter takes to become solid once the ripple has reached it. */
 const POP = 0.06;
 /** The card the full stop goes on as: width, height and thickness, in units of the flyer. */
-const CARD = { wide: 1.7, tall: 2.4, thick: 0.09 };
+const CARD = { wide: 1.6, tall: 2.4, thick: 0.07 };
 /** How it leans while it tumbles along the name. */
 const LEAN = { x: 0.22, z: 0.1 };
 
@@ -61,7 +61,11 @@ function cardGeometry() {
   shape.lineTo(w, h - r).absarc(w - r, h - r, r, 0, Math.PI / 2, false);
   shape.lineTo(-w + r, h).absarc(-w + r, h - r, r, Math.PI / 2, Math.PI, false);
   shape.lineTo(-w, -h + r).absarc(-w + r, -h + r, r, Math.PI, 1.5 * Math.PI, false);
-  return new ExtrudeGeometry(shape, { depth: CARD.thick, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -CARD.thick / 2);
+  const geometry = new ExtrudeGeometry(shape, { depth: CARD.thick, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -CARD.thick / 2);
+  // The picture covers each face once, from edge to edge.
+  const [position, uv] = [geometry.getAttribute("position"), geometry.getAttribute("uv")];
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / CARD.wide + 0.5, position.getY(i) / CARD.tall + 0.5);
+  return geometry;
 }
 
 /**
@@ -86,8 +90,9 @@ export async function createHeroView(
   const pose = createPose(photos);
   // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
   const paper = new Mesh(new PlaneGeometry(9000, 9000), new ShadowMaterial({ color: "#111111", depthWrite: false }));
-  const [brass, person] = await Promise.all([
+  const [brass, art, person] = await Promise.all([
     loadBrass(),
+    new TextureLoader().loadAsync("/images/card-back.webp"),
     createPerson(photo, { set: photos, ...frames }, paper.material),
     document.fonts.ready,
     // Nothing is measured while the entrance is still playing. The scroll cue never stops, so it is not waited for.
@@ -115,8 +120,12 @@ export async function createHeroView(
   paper.receiveShadow = true;
   paper.renderOrder = -4;
   const field = createField(RED);
-  const red = new MeshStandardMaterial({ color: "#b2241f", roughness: 0.6, metalness: 0, envMap: neutral, envMapIntensity: 0.9 });
-  const dot = createRedDot(red);
+  art.colorSpace = SRGBColorSpace;
+  art.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  // Dark red with gold drawn on it, on both faces, and a plain edge.
+  const cardFace = new MeshStandardMaterial({ map: art, roughness: 0.5, metalness: 0, envMap: neutral, envMapIntensity: 0.7 });
+  const cardEdge = new MeshStandardMaterial({ color: "#4a0f10", roughness: 0.6, metalness: 0, envMap: neutral, envMapIntensity: 0.7 });
+  const dot = createRedDot(cardEdge);
   const ripple = createRipple();
   // The stage is only drawn where this circle has been: it writes the mark the stage's materials ask for.
   const hole = new Mesh(
@@ -132,7 +141,7 @@ export async function createHeroView(
   };
   // The full stop as a card, once it is on its way.
   const flyer = new Group();
-  const body = new Mesh(cardGeometry(), red);
+  const body = new Mesh(cardGeometry(), [cardFace, cardEdge]);
   body.castShadow = true;
   flyer.add(body);
   flyer.traverse((part) => part.layers.enable(LOOSE));
@@ -206,7 +215,7 @@ export async function createHeroView(
 
     // --- The card's line: along the name, high in the letters and just in front of them.
     const mm = (tall / 205) * (phone ? 1.24 : 1.12);
-    const calibre = 19 * mm;
+    const calibre = 25 * mm;
     const line = { y: words.bottom + 0.7 * tall, z: 1.05 * calibre };
     const first = letters[0];
     const hit = first.x + first.width / 2;
@@ -267,7 +276,7 @@ export async function createHeroView(
       stop, heroHeight: box.height,
       /** Where the card passes the finished headline, in document pixels. */
       beside: [phone ? width - 26 : Math.min(edge + 0.03 * width, width - 40), (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
-      bulletLength: phone ? 44 : 64,
+      bulletLength: phone ? 62 : 90,
       dispose() {
         scene.remove(group);
         letters.forEach(({ mesh }) => mesh.geometry.dispose());
@@ -352,12 +361,15 @@ export async function createHeroView(
     lens.updateProjectionMatrix();
   };
 
-  /** The full stop: out of the name in one curve, flattening into a card, to where it sets off. */
+  /**
+   * The full stop: out of the name in one curve, flattening into a card. It turns over once on the
+   * way; the first time it is seen edge on, the red block has become the card with its picture.
+   */
   const moveDot = (t: number) => {
     const { stop, mm, tall, depth, calibre, dotInk, start } = set;
     const [leaves, lands] = TIME.dot;
-    dot.mesh.visible = t >= leaves && t < TIME.go;
-    if (!dot.mesh.visible) return;
+    dot.mesh.visible = false;
+    if (t < leaves || t >= TIME.go) return;
     const p = clamp((t - leaves) / (lands - leaves), 0, 1);
     const e = p * p * (2.2 - 1.2 * p);
     const [a, b, c, d] = way;
@@ -367,10 +379,15 @@ export async function createHeroView(
     c.set(d.x, d.y + 0.4 * tall, d.z + 24 * mm);
     const u = 1 - e;
     dot.mesh.position.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * e).addScaledVector(c, 3 * u * e * e).addScaledVector(d, e * e * e);
-    const shrink = ramp(p, 0.05, 0.75);
+    const shrink = ramp(p, 0.03, 0.4);
+    const turn = 2 * Math.PI * ramp(p, 0.22, 1);
+    const card = turn >= Math.PI / 2;
+    dot.mesh.visible = !card;
+    flyer.visible = card;
+    flyer.position.copy(dot.mesh.position);
+    flyer.rotation.set(LEAN.x * e, turn, LEAN.z * e);
     dot.mesh.scale.set(lerp(stop.width, CARD.wide * calibre, shrink), lerp(stop.height, CARD.tall * calibre, shrink), lerp(depth, CARD.thick * calibre, shrink));
-    // One turn on the way, and it arrives leaning the way it sets off.
-    dot.mesh.rotation.set(LEAN.x * e, 2 * Math.PI * (1 - e) * ramp(p, 0, 0.2), LEAN.z * e);
+    dot.mesh.rotation.copy(flyer.rotation);
     // It arrives as the plain red that goes on from here.
     dotInk.solid = 1;
   };
@@ -475,7 +492,7 @@ export async function createHeroView(
       hole.visible = world === "turning";
       hole.position.copy(set.fingers);
       hole.scale.setScalar(Math.max(radius, 0.001));
-      for (const material of [set.ink.material, set.dotInk.material, set.pieceInk.material, set.role.material, field.mesh.material, red]) behindHole(material, world !== "3d");
+      for (const material of [set.ink.material, set.dotInk.material, set.pieceInk.material, set.role.material, field.mesh.material]) behindHole(material, world !== "3d");
       person.reveal(set.fingers.x, set.fingers.y, world === "3d" ? 1e9 : radius);
       if (world === "turning") {
         // The same circle for the HTML of the plain page.
@@ -523,7 +540,7 @@ export async function createHeroView(
 
       // --- The full stop: out of the name, then along it as a card, and down with the pieces.
       moveDot(t);
-      flyer.visible = t >= TIME.go && t < TIME.page;
+      if (t < TIME.dot[0] || t >= TIME.page) flyer.visible = false;
       point.set(flight, line.y, line.z);
       const drop = ramp(t, TIME.pin - 0.04, TIME.page - 0.06);
       if (drop > 0) {
@@ -535,9 +552,12 @@ export async function createHeroView(
         target.multiplyScalar(far / straight).add(camera.position);
         point.set(flight, line.y, line.z).lerp(target, drop);
       }
-      flyer.position.copy(point);
-      // It tumbles along the name, and lies flat in the page by the time it goes on down.
-      flyer.rotation.set(LEAN.x * (1 - drop), ((flight - set.start.x) / (2.4 * calibre)) * (1 - drop), lerp(LEAN.z, -Math.PI / 2, drop));
+      if (t >= TIME.go) {
+        flyer.visible = t < TIME.page;
+        flyer.position.copy(point);
+        flyer.rotation.set(LEAN.x * (1 - drop), ((flight - set.start.x) / (2.4 * calibre)) * (1 - drop), lerp(LEAN.z, -Math.PI / 2, drop));
+      }
+      // (It tumbles along the name, and lies flat in the page by the time it goes on down.)
 
       // --- The first J breaks; its pieces become the headline of About.
       broken.update(t, (i) => headline.progress(i, t));
@@ -638,7 +658,7 @@ export async function createHeroView(
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();
       [frames, person, field, dot, ripple].forEach((item) => item.dispose());
-      [body.geometry, red, hole.geometry, hole.material, paper.geometry, paper.material].forEach((item) => item.dispose());
+      [body.geometry, art, cardFace, cardEdge, hole.geometry, hole.material, paper.geometry, paper.material].forEach((item) => item.dispose());
       [brass.bullet, brass.casing, brass.coin, warm, neutral, key].forEach((item) => item.dispose());
     },
   };
