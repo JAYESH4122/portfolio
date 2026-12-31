@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, SphereGeometry, Vector3, type WebGLRenderer,
+  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, ReplaceStencilOp, Scene, ShadowMaterial, SphereGeometry, Vector3, type Material, type WebGLRenderer,
 } from "three";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
@@ -49,9 +49,10 @@ const PREPARE = [0.3, 0.45, 0.6, 0.8, 0.98, TIME.go, TIME.go + 0.05, 1.35, TIME.
 const POP = 0.06;
 
 /**
- * One continuous take. At story time 0 the canvas shows exactly what the HTML
- * shows, and until he snaps it stays that flat page. The snap makes it solid;
- * from there the full stop leads on. Everything is worked out from the scroll position.
+ * One continuous take. The page opens as a plain website, and until he snaps the
+ * canvas adds nothing to it but him, turning in his photo. The snap opens a round
+ * hole in that page, from his fingers outwards: behind it is the stage, with the
+ * name in solid letters. From there the full stop leads on. Everything is worked out from the scroll position.
  */
 export async function createHeroView(
   hero: HTMLElement,
@@ -61,7 +62,8 @@ export async function createHeroView(
 ): Promise<View> {
   const { state } = story;
   const find = <T extends HTMLElement>(selector: string, root: ParentNode = hero) => root.querySelector<T>(selector)!;
-  const title = find("h1");
+  const title = find(".title");
+  const stage = find(".portrait-stage");
   const photo = find<HTMLImageElement>(".portrait img");
   const about = find("#about-title", document);
   const { set: photos, ...frames } = loadFrames(window.innerWidth < 900 ? "phone" : "desktop");
@@ -100,13 +102,25 @@ export async function createHeroView(
   const red = new MeshBasicMaterial({ color: RED, toneMapped: false });
   const dot = createRedDot(red);
   const ripple = createRipple();
+  // The stage is only drawn where this circle has been: it writes the mark the stage's materials ask for.
+  const hole = new Mesh(
+    new CircleGeometry(1, 128),
+    new MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilFunc: AlwaysStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp }),
+  );
+  hole.renderOrder = -100;
+  hole.frustumCulled = false;
+  const behindHole = (material: Material, on: boolean) => {
+    material.stencilWrite = on;
+    material.stencilFunc = on ? EqualStencilFunc : AlwaysStencilFunc;
+    material.stencilRef = 1;
+  };
   // The full stop as a ball, once it is on its way.
   const flyer = new Group();
   const body = new Mesh(new SphereGeometry(0.62, 48, 32), red);
   flyer.add(body);
   flyer.traverse((part) => part.layers.enable(LOOSE));
   [key, fill].forEach((light) => light.layers.enable(LOOSE));
-  scene.add(key, key.target, fill, paper, field.mesh, person.mesh, flyer, dot.mesh);
+  scene.add(key, key.target, fill, paper, field.mesh, person.mesh, flyer, dot.mesh, hole);
   const flightScene = createPageFlight(body, false, warm);
   const logos = createLogos(neutral, brass.casing.roughnessMap!);
   await logos.build(document.querySelectorAll<SVGElement>(".skill-logo"));
@@ -147,13 +161,17 @@ export async function createHeroView(
     const rect = photo.getBoundingClientRect();
     const [x, y] = page(snap(rect.left), snap(rect.top));
     const rest = { x, y, size: (snap(rect.bottom) - snap(rect.top)) / PHOTO.height };
-    const wall = 0.11 * PHOTO.height * rest.size;
-    const size = rest.size * CLOSER;
+    // Where he stands once the plain page is gone.
+    const place = stage.getBoundingClientRect();
+    const [sx, sy] = page(snap(place.left), snap(place.top));
+    const staged = { x: sx, y: sy, size: (snap(place.bottom) - snap(place.top)) / PHOTO.height };
+    const wall = 0.11 * PHOTO.height * staged.size;
+    const size = staged.size * CLOSER;
     // Far enough to the right that the raised hand stays clear of the name.
     const clear = words.right + 0.03 * width;
-    const turned = phone ? rest : {
+    const turned = phone ? staged : {
       size,
-      x: Math.max(rest.x - 0.02 * PHOTO.width * size, clear - REACH.left * size),
+      x: Math.max(staged.x - 0.02 * PHOTO.width * size, clear - REACH.left * size),
       y: height / 2 - box.height + JACKET_ENDS * size,
     };
 
@@ -206,11 +224,15 @@ export async function createHeroView(
       key.shadow.map = null;
     }
 
-    // --- The ripple: from his fingers over the name. The letters answer from right to left.
-    const fingers = new Vector3(turned.x + photos.fingers.x * turned.size, turned.y - photos.fingers.y * turned.size, 0);
+    // --- The ripple: from his fingers, where they are in the photo of the plain page, over everything.
+    const fingers = new Vector3(rest.x + photos.fingers.x * rest.size, rest.y - photos.fingers.y * rest.size, 0);
     const middle = new Vector3((words.left + words.right) / 2, (words.top + words.bottom) / 2, 0);
     ripple.place(fingers, middle, 0.16 * tall);
-    const range = Math.max(...letters.map((l) => Math.hypot(l.x - fingers.x, l.y - fingers.y))) + 0.4 * tall;
+    const range = Math.max(
+      ...letters.map((l) => Math.hypot(l.x - fingers.x, l.y - fingers.y) + 0.4 * tall),
+      // The corners of the window too, with room for the camera's step aside.
+      ...[-1, 1].flatMap((h) => [-1, 1].map((v) => 1.12 * Math.hypot((h * width) / 2 - fingers.x, (v * height) / 2 - fingers.y))),
+    );
     const [begin, end] = TIME.ripple;
     const answers = letters.map((l) => {
       const share = phone ? 0.3 + (0.6 * (words.right - l.x)) / (words.right - words.left) : Math.hypot(l.x - fingers.x, l.y - fingers.y) / range;
@@ -224,7 +246,7 @@ export async function createHeroView(
     const edge = Math.max(...lines.map((element) => { range2.selectNodeContents(element); return range2.getBoundingClientRect().right; }));
     const last = about.lastElementChild!.getBoundingClientRect();
     return {
-      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, broken, start, range, answers, headline, reach,
+      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, pieceInk, fingers, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, broken, start, range, answers, headline, reach,
       stop, heroHeight: box.height,
       /** Where the ball passes the finished headline, in document pixels. */
       beside: [phone ? width - 26 : Math.min(edge + 0.03 * width, width - 40), (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
@@ -420,11 +442,34 @@ export async function createHeroView(
         const calm = 1 - ramp(t, TIME.turn[0], TIME.turn[1]);
         const light = { x: eased.x * 0.42 * calm, y: eased.y * 0.3 * calm };
         person.show(pose.photo(t), renderer);
-        const go = ramp(t, TIME.turn[0], 0.15);
+        // In his photo until the snap. Then he steps out of it, onto the stage.
+        const go = ramp(wave, TIME.snap + 0.005, TIME.snap + 0.13);
         const mix = (key: "x" | "y" | "size") => lerp(rest[key], turned[key], go);
         person.place(mix("x"), mix("y") - (set.phone ? SINK * set.heroHeight * ramp(t, TIME.leave[0], TIME.leave[1]) : 0), mix("size"), set.wall, light);
       }
-      person.shadow = here ? SHADE * (1 - ramp(t, TIME.leave[1] - 0.09, TIME.leave[1])) : 0;
+      // In the plain photo he has no shadow. It falls as he steps out.
+      person.shadow = here ? SHADE * ramp(wave, TIME.snap, TIME.snap + 0.1) * (1 - ramp(t, TIME.leave[1] - 0.09, TIME.leave[1])) : 0;
+
+      // --- The hole in the plain page: as far as the ripple has come. Before the snap none of the stage is drawn.
+      const [begin, end] = TIME.ripple;
+      const opened = clamp((wave - begin) / (end - begin), 0, 1);
+      const world = opened <= 0 ? "plain" : opened < 1 ? "turning" : "3d";
+      const radius = set.range * opened;
+      hole.visible = world === "turning";
+      hole.position.copy(set.fingers);
+      hole.scale.setScalar(Math.max(radius, 0.001));
+      for (const material of [set.ink.material, set.dotInk.material, set.pieceInk.material, set.role.material, field.mesh.material, red]) behindHole(material, world !== "3d");
+      person.reveal(set.fingers.x, set.fingers.y, world === "3d" ? 1e9 : radius);
+      if (world === "turning") {
+        // The same circle for the HTML of the plain page.
+        point.copy(set.fingers).project(camera);
+        const [cx, cy] = [((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height + lift];
+        point.copy(set.fingers).setX(set.fingers.x - radius).project(camera);
+        hero.style.setProperty("--hole-x", `${cx.toFixed(1)}px`);
+        hero.style.setProperty("--hole-y", `${cy.toFixed(1)}px`);
+        hero.style.setProperty("--hole", `${Math.max(0, cx - ((point.x + 1) / 2) * width).toFixed(1)}px`);
+      }
+      if (hero.dataset.world !== world) hero.dataset.world = world;
 
       // --- The red field: from behind him into the name. From there on it is the full stop.
       const drawn = clamp((t - TIME.field[0]) / (TIME.field[1] - TIME.field[0]), 0, 1);
@@ -568,11 +613,13 @@ export async function createHeroView(
       flightScene.dispose();
       logos.dispose();
       delete hero.dataset.act;
+      delete hero.dataset.world;
+      ["--hole-x", "--hole-y", "--hole"].forEach((name) => hero.style.removeProperty(name));
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();
       [frames, person, field, dot, ripple].forEach((item) => item.dispose());
-      [body.geometry, red, paper.geometry, paper.material].forEach((item) => item.dispose());
+      [body.geometry, red, hole.geometry, hole.material, paper.geometry, paper.material].forEach((item) => item.dispose());
       [brass.bullet, brass.casing, brass.coin, warm, neutral, key].forEach((item) => item.dispose());
     },
   };

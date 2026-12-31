@@ -162,37 +162,73 @@ body:has(.hero-track) > .header { display: none; }
 @media (prefers-reduced-motion: reduce) { .hero-track { height: auto; } }
 
 .hero {
-  /* He faces the visitor and stays exactly here through the snap: small enough for the raised arm, his cap just above the field. */
+  /* The stage: he faces the visitor, small enough for the raised arm, his cap just above the field. */
   --photo: min(54svh, 117vw, 100svh - 300px);
   --field: calc(100svh - 0.873 * var(--photo));
+  /* The plain page: the box his photo sits in, how far it is from the lower edge, and his size in it. */
+  --box: clamp(170px, 100svh - 410px, 440px);
+  --below: 11svh;
+  --still: calc(1.07 * var(--box));
   position: sticky;
   top: 0;
   height: 100svh;
   min-height: 420px;
   overflow: clip;
 }
+
+/* The stage is only measured, and drawn by hero-view.ts once he has snapped. */
+.stage { visibility: hidden; }
 .hero-field { position: absolute; inset: var(--field) 0 0; background: var(--red); }
-
-/* His shadow falls to the lower left, onto the field and the paper. hero-view.ts draws the same one, and lets it follow the cursor. */
-.portrait { position: absolute; bottom: calc(-0.083 * var(--photo)); left: calc(54vw - 0.334 * var(--photo)); width: calc(0.6676 * var(--photo)); height: var(--photo); }
-.portrait img { width: 100%; height: 100%; max-width: none; }
-.hero .portrait img { filter: drop-shadow(calc(-0.0947 * var(--photo)) calc(0.1452 * var(--photo)) calc(0.036 * var(--photo)) rgb(17 17 17 / 0.17)); }
-
+.portrait-stage { position: absolute; bottom: calc(-0.083 * var(--photo)); left: calc(54vw - 0.334 * var(--photo)); width: calc(0.6676 * var(--photo)); height: var(--photo); }
 .hero-copy { position: absolute; top: 80px; left: 20px; }
-.hero h1 {
+.hero .title {
   --cap: 0.8628em;
+  --title-stretch: 2.2;
   height: calc(var(--cap) * var(--title-stretch));
+  font-family: var(--anton);
   font-size: calc((100vw - 40px) / 3.86);
   line-height: var(--cap);
+  text-transform: uppercase;
   white-space: nowrap;
 }
-.hero h1 { --title-stretch: 2.2; }
 .name { display: block; transform: scaleY(var(--title-stretch)); transform-origin: 0 0; }
 .name-dot { display: inline-block; color: var(--red); }
 .role { margin-top: 14px; font-size: 17px; font-weight: 500; }
 
-/* The canvas shows an exact copy from the first scroll on. Transparent, not hidden, so screen readers keep the text. */
-.hero[data-act="3d"] :is(.hero-copy, .hero-field) { opacity: 0; }
+/*
+  The plain page. White, one typeface, grey rules: as ordinary as it gets, so the snap comes
+  out of nowhere. hero-view.ts opens a round hole in it, from his fingers outwards.
+*/
+.plain { position: absolute; z-index: 1; inset: 0; background: #ffffff; color: #1f2328; letter-spacing: 0; }
+.plain-nav { display: flex; align-items: center; justify-content: space-between; height: 56px; padding-inline: 20px; border-bottom: 1px solid #e6e8eb; font-size: 15px; }
+.plain-logo { font-weight: 600; }
+.plain-nav ul { display: flex; gap: 20px; }
+.plain-nav a { display: inline-flex; align-items: center; min-height: 44px; color: #57606a; }
+.plain-nav a:hover { color: #1f2328; }
+.plain-copy { position: absolute; top: 56px; left: 20px; right: 20px; padding-top: 22px; }
+.plain-hello { color: #57606a; font-size: 15px; }
+.plain h1 { margin-top: 2px; font: 700 34px/1.15 var(--sans); letter-spacing: -0.02em; text-transform: none; }
+.plain-role { margin-top: 6px; font-size: 17px; font-weight: 500; }
+.plain-about { max-width: 30em; margin-top: 10px; color: #57606a; font-size: 15px; line-height: 1.5; }
+.plain-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.plain-button { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 18px; border: 1px solid #1f2328; border-radius: 6px; background: #1f2328; color: #ffffff; font-size: 15px; font-weight: 500; }
+.plain-button.quiet { background: none; border-color: #d0d7de; color: #1f2328; }
+.plain-button:hover { opacity: 0.85; }
+.plain-photo { position: absolute; bottom: var(--below); left: 50%; width: calc(0.8 * var(--box)); height: var(--box); translate: -50% 0; border-radius: 8px 8px 0 0; background: #eef0f2; }
+/* As large as the page itself, so the same hole fits both. Only its lower strip is painted. */
+.plain-mat { position: absolute; z-index: 5; inset: 0; background: linear-gradient(to top, #ffffff var(--below), transparent var(--below)); pointer-events: none; }
+@media (max-height: 700px) { .plain-about { display: none; } }
+
+/* He stands in the box, cut off at its lower edge, with no shadow: that comes with the stage. hero-view.ts draws the same picture. */
+.portrait { position: absolute; z-index: 2; bottom: calc(var(--below) - 0.14 * var(--still)); left: calc(50% - 0.3338 * var(--still)); width: calc(0.6676 * var(--still)); height: var(--still); }
+.portrait img { width: 100%; height: 100%; max-width: none; }
+
+/* The hole the snap opens, and the end of the plain page. */
+.hero[data-world="turning"] :is(.plain, .plain-mat) {
+  -webkit-mask-image: radial-gradient(circle at var(--hole-x) var(--hole-y), transparent var(--hole), #000 calc(var(--hole) + 1px));
+  mask-image: radial-gradient(circle at var(--hole-x) var(--hole-y), transparent var(--hole), #000 calc(var(--hole) + 1px));
+}
+.hero[data-world="3d"] :is(.plain, .plain-mat) { visibility: hidden; }
 
 /* Fixed, so the ball can leave the hero and lead on to the next section. */
 .hero-canvas { position: fixed; z-index: 4; top: 0; left: 0; width: 100%; height: 100lvh; pointer-events: none; }
@@ -201,20 +237,15 @@ body:has(.hero-track) > .header { display: none; }
 }
 .hero[data-scene="ready"] .portrait img { opacity: 0; }
 
-/* A thread with the full stop on it, running down. --dot: the full stop is red on paper, paper on red. */
-.scroll-cue { --dot: var(--paper); position: absolute; z-index: 5; bottom: 18px; left: var(--gutter); display: flex; align-items: flex-end; gap: 12px; min-height: 44px; color: var(--paper); }
+/* A thread with a dot on it, running down. */
+.scroll-cue { --dot: #1f2328; position: absolute; z-index: 6; bottom: 14px; left: 20px; display: flex; align-items: flex-end; gap: 12px; min-height: 44px; color: #57606a; }
 .scroll-cue .label { font-size: 11px; line-height: 1; letter-spacing: 0.08em; }
-.scroll-line { position: relative; width: 7px; height: 44px; }
+.scroll-line { position: relative; width: 7px; height: 36px; }
 .scroll-line::before { content: ""; position: absolute; inset: 0 auto 0 3px; width: 1px; background: currentColor; opacity: 0.45; transition: opacity 0.25s; }
 .scroll-line::after { content: ""; position: absolute; bottom: 0; left: 0; width: 7px; height: 7px; background: var(--dot); }
 .scroll-cue:hover .scroll-line::before { opacity: 1; }
 
-/* The entrance: the field opens, he steps in, and the red full stop lands last. */
 @media (prefers-reduced-motion: no-preference) {
-  .hero-field { animation: field-in 0.8s cubic-bezier(0.7, 0, 0.15, 1) both; transform-origin: 50% 100%; }
-  .hero .portrait img { animation: step-in 0.95s 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .name-dot { animation: drop 0.42s 1.2s cubic-bezier(0.6, 0, 0.9, 0.5) both; }
-  .name { animation: thud 0.26s 1.62s ease-out; }
   .scroll-line::after { animation: run-down 2.2s 2s cubic-bezier(0.65, 0, 0.35, 1) infinite backwards; }
 }
 @keyframes run-down {
@@ -223,10 +254,6 @@ body:has(.hero-track) > .header { display: none; }
   70%, 88% { bottom: 0; opacity: 1; }
   100% { bottom: 0; opacity: 0; }
 }
-@keyframes field-in { from { transform: scale(var(--from-x, 1), var(--from-y, 0)); } }
-@keyframes step-in { from { transform: translateY(104%); } }
-@keyframes drop { from { transform: translateY(-60svh); } }
-@keyframes thud { 35% { transform: translateY(5px) scaleY(calc(var(--title-stretch) * 0.985)); } }
 
 /* ---------- About and skills ---------- */
 
@@ -346,14 +373,24 @@ body:has(.hero-track) > .header { display: none; }
   .logo { font-size: calc(17 * var(--h)); }
 
   .hero-track { --pinned: 1.522; }
-  .hero { --photo: min(88.6svh, 56vw); --field: 60vw; }
-  .hero-field { inset: 0 0 0 var(--field); --from-x: 0; --from-y: 1; transform-origin: 100% 50%; }
-  .portrait { bottom: 0; left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }
+  .hero { --photo: min(88.6svh, 56vw); --field: 60vw; --box: min(60svh, 34vw); --below: 15svh; }
+  .hero-field { inset: 0 0 0 var(--field); }
+  .portrait-stage { bottom: 0; left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }
   .hero-copy { top: 50%; left: var(--gutter); translate: 0 calc(-50% - 3svh); }
-  .hero h1 { --title-stretch: 1.6; font-size: min(11.5vw, 21svh); }
+  .hero .title { --title-stretch: 1.6; font-size: min(11.5vw, 21svh); }
   .role { margin-top: 22px; font-size: clamp(16px, 1.32vw, 24px); }
-  .scroll-cue { --dot: var(--red); bottom: 5svh; color: var(--ink); }
-  .scroll-line { height: 52px; }
+
+  .plain-nav { height: 64px; padding-inline: max(40px, 7vw); }
+  .plain-nav ul { gap: 32px; }
+  .plain-copy { top: 50%; left: max(40px, 7vw); right: auto; width: min(34rem, 44vw); padding: 0; translate: 0 calc(-50% - 2svh); }
+  .plain-hello { font-size: 17px; }
+  .plain h1 { font-size: clamp(40px, 4.4vw, 60px); }
+  .plain-role { margin-top: 10px; font-size: 20px; }
+  .plain-about { margin-top: 14px; font-size: 16px; }
+  .plain-actions { margin-top: 26px; }
+  .plain-photo { left: auto; right: max(40px, 9vw); translate: none; }
+  .portrait { left: auto; right: calc(max(40px, 9vw) + 0.4 * var(--box) - 0.3338 * var(--still)); }
+  .scroll-cue { bottom: 3svh; left: max(40px, 7vw); }
 
   /* One screen: the manifesto on the left, what it is made with on the right. */
   .about { display: grid; grid-template-columns: calc(322 * var(--u)) 1fr; padding-block: calc(30 * var(--u)) calc(34 * var(--u)); }

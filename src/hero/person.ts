@@ -1,5 +1,5 @@
 import {
-  LinearFilter, Mesh, NoColorSpace, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, Vector2, Vector4, WebGLRenderTarget, type ShadowMaterial, type WebGLRenderer,
+  LinearFilter, Mesh, NoColorSpace, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, type ShadowMaterial, type WebGLRenderer,
 } from "three";
 import { KEY } from "@/three/studio";
 import { PHOTO, type Area, type Frames } from "./frames";
@@ -103,6 +103,8 @@ export async function createPerson(photo: HTMLImageElement, frames: Frames, wall
     /** The red field on the wall: left, bottom, right, top, and how far its shadows have gone. */
     redField: { value: new Vector4() },
     redClean: { value: 0 },
+    /** The letters' shadows only fall inside this circle on the wall: x, y and radius. His own falls everywhere. */
+    shown: { value: new Vector3(0, 0, 1e9) },
   };
   wall.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shade);
@@ -111,14 +113,14 @@ export async function createPerson(photo: HTMLImageElement, frames: Frames, wall
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWall = position.xy;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec2 vWall; uniform sampler2D figureMap; uniform vec4 figureBox; uniform vec2 figureShift; uniform float figureShade; uniform vec4 redField; uniform float redClean;
+        varying vec2 vWall; uniform sampler2D figureMap; uniform vec4 figureBox; uniform vec2 figureShift; uniform float figureShade; uniform vec4 redField; uniform float redClean; uniform vec3 shown;
         float figureShadow() {
           if ( figureShade <= 0.0 ) return 0.0;
           vec2 at = ( vWall + figureShift - figureBox.xy ) / figureBox.zw;
           if ( at.x < 0.0 || at.x > 1.0 || at.y > 1.0 ) return 0.0;
           return texture2D( figureMap, vec2( at.x, max( at.y, 0.01 ) ) ).a * figureShade;
         }`)
-      .replace("opacity * ( 1.0 - getShadowMask() )", "max( opacity * ( 1.0 - getShadowMask() ), figureShadow() ) * ( 1.0 - redClean * step( redField.x, vWall.x ) * step( vWall.x, redField.z ) * step( redField.y, vWall.y ) * step( vWall.y, redField.w ) )");
+      .replace("opacity * ( 1.0 - getShadowMask() )", "max( opacity * ( 1.0 - getShadowMask() ) * step( distance( vWall, shown.xy ), shown.z ), figureShadow() ) * ( 1.0 - redClean * step( redField.x, vWall.x ) * step( vWall.x, redField.z ) * step( redField.y, vWall.y ) * step( vWall.y, redField.w ) )");
   };
   wall.needsUpdate = true;
 
@@ -158,6 +160,10 @@ export async function createPerson(photo: HTMLImageElement, frames: Frames, wall
       const { position, scale } = field;
       shade.redField.value.set(position.x - scale.x / 2, position.y - scale.y / 2, position.x + scale.x / 2, position.y + scale.y / 2);
       shade.redClean.value = amount;
+    },
+    /** Where on the wall the other shadows may fall. */
+    reveal(x: number, y: number, radius: number) {
+      shade.shown.value.set(x, y, radius);
     },
     /** How dark his shadow is, 0 to 1. */
     set shadow(value: number) {
