@@ -1,5 +1,5 @@
 /**
- * The opening of Work: a sheet lies over all projects, the cursor runs across, and the
+ * The opening of Work: a sheet lies over all projects, the Jack runs across, and the
  * paper unzips behind it. The sheet is cut into upright strips above and below the tear;
  * every strip is only moved and slanted, so together they bend like paper and stay cheap.
  * No three.js in here, so the sheet also opens when there is no 3D.
@@ -7,9 +7,9 @@
 
 import { rough } from "./torn";
 
-/** Screens of scrolling: the cursor comes in, it leaves again, and all of it, with a moment for the cards behind the sheet. */
+/** Screens of scrolling: the Jack comes in, it leaves again, and all of it, with a moment for the cards behind the sheet. */
 export const RIP = { enter: 0.08, exit: 0.5, screens: 1.15 } as const;
-/** How far behind the cursor the sheet is completely gone, in widths of the window. */
+/** How far behind the Jack the sheet is completely gone, in widths of the window. */
 const TAIL = 0.62;
 /** From here on everything is open. */
 export const OPENED = RIP.enter + (RIP.exit - RIP.enter) * (1 + TAIL) + 0.02;
@@ -40,7 +40,7 @@ export function ripHold(track: HTMLElement) {
   return { held: stage.getBoundingClientRect().top - track.getBoundingClientRect().top, extra: track.offsetHeight - stage.offsetHeight };
 }
 
-/** Without a cursor to follow: how far the tear has come, in pixels. Goes on beyond the window until all is open. */
+/** Without a Jack to follow: how far the tear has come, in pixels. Goes on beyond the window until all is open. */
 export const tipAt = (now: number, width: number) => ((now - RIP.enter) / (RIP.exit - RIP.enter)) * width;
 
 /** Cuts the sheet for the current size of the window. */
@@ -119,7 +119,7 @@ export function cutSheet(track: HTMLElement): Rip {
       cut.forEach(({ top, bottom }, i) => {
         const [a, b] = [i * each, (i + 1) * each];
         const [ga, gb] = [gap(a), gap(b)];
-        // Ahead of the cursor the upper strip shows the whole sheet: a cut would be seen as a fine line.
+        // Ahead of the Jack the upper strip shows the whole sheet: a cut would be seen as a fine line.
         top.classList.toggle("is-whole", ga === 0);
         bottom.classList.toggle("is-whole", ga === 0);
         const pose = (strip: HTMLElement, reach: (x: number) => number) => {

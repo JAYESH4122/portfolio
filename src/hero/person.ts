@@ -100,9 +100,6 @@ export async function createPerson(photo: HTMLImageElement, frames: Frames, wall
     /** From a point on the wall back along the light to the picture. */
     figureShift: { value: new Vector2() },
     figureShade: { value: 0 },
-    /** The red field on the wall: left, bottom, right, top, and how far its shadows have gone. */
-    redField: { value: new Vector4() },
-    redClean: { value: 0 },
   };
   wall.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shade);
@@ -111,14 +108,14 @@ export async function createPerson(photo: HTMLImageElement, frames: Frames, wall
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWall = position.xy;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec2 vWall; uniform sampler2D figureMap; uniform vec4 figureBox; uniform vec2 figureShift; uniform float figureShade; uniform vec4 redField; uniform float redClean;
+        varying vec2 vWall; uniform sampler2D figureMap; uniform vec4 figureBox; uniform vec2 figureShift; uniform float figureShade;
         float figureShadow() {
           if ( figureShade <= 0.0 ) return 0.0;
           vec2 at = ( vWall + figureShift - figureBox.xy ) / figureBox.zw;
           if ( at.x < 0.0 || at.x > 1.0 || at.y > 1.0 ) return 0.0;
           return texture2D( figureMap, vec2( at.x, max( at.y, 0.01 ) ) ).a * figureShade;
         }`)
-      .replace("opacity * ( 1.0 - getShadowMask() )", "max( opacity * ( 1.0 - getShadowMask() ), figureShadow() ) * ( 1.0 - redClean * step( redField.x, vWall.x ) * step( vWall.x, redField.z ) * step( redField.y, vWall.y ) * step( vWall.y, redField.w ) )");
+      .replace("opacity * ( 1.0 - getShadowMask() )", "max( opacity * ( 1.0 - getShadowMask() ), figureShadow() )");
   };
   wall.needsUpdate = true;
 
@@ -152,12 +149,6 @@ export async function createPerson(photo: HTMLImageElement, frames: Frames, wall
       const edge = SOFT * size;
       shade.figureBox.value.set(left - edge, bottom - edge, width + 2 * edge, height + 2 * edge);
       shade.figureShift.value.set(KEY.x + light.x, KEY.y + light.y).multiplyScalar(depth / KEY.z);
-    },
-    /** Shadows leave the red as it draws together, so it is one flat colour with the full stop. */
-    clean(field: { position: { x: number; y: number }; scale: { x: number; y: number } }, amount: number) {
-      const { position, scale } = field;
-      shade.redField.value.set(position.x - scale.x / 2, position.y - scale.y / 2, position.x + scale.x / 2, position.y + scale.y / 2);
-      shade.redClean.value = amount;
     },
     /** How dark his shadow is, 0 to 1. */
     set shadow(value: number) {

@@ -14,34 +14,24 @@ export const TIME = {
   solid: [0.03, 0.2],
   /** The ripple runs over the name. */
   ripple: [0.39, 0.55],
-  /** The red field draws itself together into the full stop. */
-  field: [0.4, 0.64],
-  /** The camera leaves him. From `gone` on he is not drawn at all, and only from there on the key may be. */
+  /** The red wall behind him comes off as cards, from his fingers outwards, and whirls round the name. */
+  field: [0.4, 0.76],
+  /** The camera leaves him. From `gone` on he is not drawn at all. */
   leave: [0.5, 0.68],
   gone: 0.684,
-  /** Room for the key next to the name (on a phone: below it). */
-  room: [0.684, 0.82],
-  /** The parts of the key: from the first that leaves its letter to the last that hovers in its place. `piece` = how long one is on its way. */
-  build: [0.69, 1.1],
-  piece: 0.2,
-  /** The full stop leaves the name and drops into the open key. */
-  dot: [1.1, 1.25],
-  /** To the side of the name; the parts close on the full stop; the arrow lights up. */
-  load: [1.15, 1.28],
-  close: [1.24, 1.32],
-  lit: [1.315, 1.34],
-  aim: [1.27, 1.37],
-  /** The cap goes down. At `enter` it touches the ground, and the cursor leaves. */
-  press: 1.42,
-  enter: 1.46,
-  /** The cursor has crossed the name. */
-  hit: 1.88,
-  /** From here on the pixels and the cursor belong to the page, not to the hero. */
+  /** The deck opens as a fan below the name. */
+  fan: [0.96, 1.2],
+  /** One card rises out of it, goes to its place, and turns over: the Jack. */
+  pick: [1.22, 1.5],
+  reveal: [1.36, 1.56],
+  /** The deck is thrown into the air. */
+  blow: 1.76,
+  /** From here on the cards belong to the page, not to the hero. */
   over: 1.92,
   pin: 2,
-  /** The cursor types the headline of About out of the pixels. */
-  land: [2.09, 2.685],
-  /** From here on the cursor follows the page itself. */
+  /** They are dealt as the headline of About. */
+  land: [2.04, 2.685],
+  /** From here on the Jack flies down the page itself. */
   page: 2.7,
   end: 3.25,
 } as const;
@@ -57,13 +47,13 @@ const PHONE: Beats = [
   [0.5, TIME.snap],
   // The snap, and the finished pose.
   [0.85, TIME.field[0]],
-  // The red field becomes the full stop, and he leaves.
-  [1.1, TIME.gone],
-  // The key is built.
-  [1.5, TIME.dot[0]],
-  // The full stop drops in, and it closes.
-  [1.85, TIME.enter],
-  // Enter, and the cursor runs over the name.
+  // The wall comes off as cards, and he leaves.
+  [1.15, TIME.gone],
+  // They whirl round the name and open as a fan.
+  [1.5, TIME.pick[0]],
+  // The Jack.
+  [1.95, TIME.blow],
+  // The deck in the air.
   [2.3, TIME.pin],
   [3.3, TIME.end],
 ];
@@ -77,7 +67,7 @@ const LEAST = [
   { from: 0, to: 0.15, down: 0.1, up: 0.05 },
   { from: 0.15, to: 0.5, down: 0.38, up: 0.3 },
   { from: 0.5, to: 0.85, down: 0.76, up: 0.26 },
-  { from: 0.85, to: 1.1, down: 0.5, up: 0.35 },
+  { from: 0.85, to: 1.15, down: 0.6, up: 0.4 },
 ];
 /** Elsewhere: screens per second while it catches up, and how fast it gets there. */
 const FASTEST = 4;
@@ -88,7 +78,7 @@ const PAST = 0.5;
 const FINGERS = 0.472;
 /**
  * The ripple belongs to the snap, so on phones it runs by itself too: it starts as the fingers
- * meet and has crossed the name before the red field moves. `from` and `back` = screens where it
+ * meet and has crossed the name before the red wall comes apart. `from` and `back` = screens where it
  * starts and where it is taken back, `wait` = seconds until the fingers meet, `speed` = moments
  * per second, `length` = until the last letter is calm again.
  */

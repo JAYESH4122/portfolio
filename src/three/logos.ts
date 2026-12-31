@@ -9,7 +9,7 @@ const { clamp, damp, lerp } = MathUtils;
 /** Seconds from the line to the paper, and back into it when scrolling up. */
 const FLY = 1.05;
 const BACK = 0.4;
-/** Seconds between two logos, however fast the cursor goes by. */
+/** Seconds between two logos, however fast the Jack goes by. */
 const GAP = 0.05;
 /** Share of the way at which a logo first touches the paper. The rest is one small bounce. */
 const TOUCH = 0.76;
@@ -46,7 +46,7 @@ function solidLogo(svg: SVGElement) {
 }
 
 /**
- * The skills. The cursor types each logo out of the line it draws: red at first, tumbling over the
+ * The skills. The Jack throws each logo out of the line it draws: red at first, tumbling over the
  * paper, black when it lands. There the real logo takes over. Under the cursor they lift off again.
  */
 export function createLogos(environment: Texture, wear: Texture) {
@@ -119,7 +119,7 @@ export function createLogos(environment: Texture, wear: Texture) {
       lens.updateProjectionMatrix();
       changed = true;
     },
-    /** Once per frame: true while anything moves. A logo flies by itself once the cursor has set it off. */
+    /** Once per frame: true while anything moves. A logo flies by itself once the Jack has set it off. */
     step(seconds: number) {
       if (!logos.length) return false;
       const scroll = contentScroll();
@@ -130,7 +130,7 @@ export function createLogos(environment: Texture, wear: Texture) {
       wait = Math.max(0, wait - seconds);
       for (const logo of logos) {
         const { entry } = logo;
-        const goal = entry.typed ? 1 : 0;
+        const goal = entry.thrown ? 1 : 0;
         const before = [logo.p, logo.lift, logo.hot, logo.spin];
         if (!seen) Object.assign(logo, { p: goal, lift: 0, hot: 0, spin: 0, tapped: 0, touched: false });
         else if (goal && !logo.p && wait > 0) moving = true;

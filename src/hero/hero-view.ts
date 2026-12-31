@@ -1,16 +1,15 @@
 import {
-  DirectionalLight, Group, MathUtils, Matrix4, Mesh, Plane, PlaneGeometry, PointLight, Quaternion, Scene, ShadowMaterial, Vector3, type WebGLRenderer,
+  DirectionalLight, Euler, Group, MathUtils, Matrix4, Mesh, PlaneGeometry, Quaternion, Scene, ShadowMaterial, Vector3, type WebGLRenderer,
 } from "three";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
 import { contentScroll, createPagePath, flightScroll, type PagePath } from "@/story/page-path";
-import { createBlock } from "@/three/cursor";
-import { createEnterKey, KEY_SIZE } from "@/three/enter-key";
+import { createCards, paintDeck, paintJack } from "@/three/cards";
 import { createHeadline } from "@/three/headline";
 import { createInk } from "@/three/ink";
 import { createLetter, measureLetters, type Letter } from "@/three/letters";
 import { createLogos } from "@/three/logos";
-import { curve, ramp, type V3 } from "@/three/motion";
+import { ramp, type V3 } from "@/three/motion";
 import { createPageFlight } from "@/three/page-flight";
 import { paintText } from "@/three/paint";
 import type { View } from "@/three/stage";
@@ -20,11 +19,10 @@ import { WindowCamera } from "@/three/window-camera";
 import { createCamera } from "./camera";
 import { createField } from "./field";
 import { loadFrames, PHOTO } from "./frames";
-import { createGlow, createKeyBuild } from "./key-build";
 import { createPerson, PERSON } from "./person";
-import { createPixels } from "./pixels";
 import { createRipple } from "./ripple";
 import { createPose } from "./timing";
+import { createTrick, layout, type Stage } from "./trick";
 
 const { clamp, damp, lerp } = MathUtils;
 /** Letter size, in CSS pixels, that the letters' depth was set for. */
@@ -46,11 +44,7 @@ const SINK = 0.3;
  * Moments that together show every part once. They are drawn out of sight while the page is at
  * rest, so no part costs a long frame when it first appears.
  */
-const PREPARE = [0.3, 0.45, 0.72, 0.95, 1.18, 1.34, TIME.enter, TIME.enter + 0.05, 1.7, TIME.over + 0.02, 2.3, 2.6, 2.8];
-/** Seconds a text cursor is on, and off again. */
-const BLINK = 0.53;
-/** It only starts to blink once the page has been still for a moment. */
-const REST = 0.7;
+const PREPARE = [0.3, 0.45, 0.6, 0.8, 1.1, 1.35, 1.6, TIME.blow + 0.08, TIME.over + 0.02, 2.2, 2.4, 2.65, 2.8];
 
 /**
  * One continuous shot. At story time 0 the canvas shows exactly what the HTML
@@ -100,19 +94,17 @@ export async function createHeroView(
   paper.receiveShadow = true;
   paper.renderOrder = -4;
   const field = createField(RED);
-  const key3d = createEnterKey(neutral, wear);
-  const key = createKeyBuild(key3d);
   const ripple = createRipple();
-  /** The full stop of the name, on its way into the key; and the same block as the cursor. */
-  const dot = createBlock(paper.material);
-  const cursor = createBlock(paper.material);
-  const cursorGlow = createGlow();
-  const cursorLamp = new PointLight("#ff3a2c", 0, 0, 1.4);
-  /** Everything to the right of the cursor is no letter any more. */
-  const cutter = new Plane(new Vector3(-1, 0, 0), 1e6);
-  renderer.localClippingEnabled = true;
-  scene.add(sun, sun.target, fill, paper, field.mesh, person.mesh, key.group, key.glow.mesh, key.lamp, dot, cursor, cursorGlow.mesh, cursorLamp);
-  const flightScene = createPageFlight(warm, wear);
+  // One card for every skill, and me as the Jack.
+  const { fontFamily } = getComputedStyle(title);
+  const deck = await paintDeck(renderer, [...document.querySelectorAll(".skills")], fontFamily);
+  const court = paintJack(renderer, photo, fontFamily);
+  const cards = createCards(deck.sheet, deck.skills + 1, neutral);
+  const jack = createCards(court, 1, neutral);
+  // Behind the shadows on the wall, like the wall they were.
+  cards.mesh.renderOrder = jack.mesh.renderOrder = -5;
+  scene.add(sun, sun.target, fill, paper, field.mesh, person.mesh, cards.mesh, jack.mesh);
+  const flightScene = createPageFlight(neutral, court);
   const logos = createLogos(neutral, wear);
   await logos.build(document.querySelectorAll<SVGElement>(".skill-logo"));
 
@@ -162,70 +154,31 @@ export async function createHeroView(
       y: height / 2 - box.height + JACKET_ENDS * size,
     };
 
-    // --- The red field and the full stop it becomes.
+    // --- The red wall. Past the edges of the screen, so none of them shows when the camera moves.
     const area = find(".hero-field").getBoundingClientRect();
     const [left, top] = page(area.left, area.top);
-    const stop = letters[FULL_STOP];
     const over = 0.12 * width;
-    field.place(
-      // Past the edges of the screen, so none of them shows when the camera moves.
-      { left: phone ? left - over : left, top: phone ? top : top + over, right: left + area.width + over, bottom: top - area.height - over },
-      { left: stop.x - stop.width / 2, right: stop.x + stop.width / 2, top: stop.y + stop.height / 2, bottom: stop.y - stop.height / 2 },
-      wall + 0.5, distance, phone,
-    );
+    const red = { left: phone ? left - over : left, top: phone ? top : top + over, right: left + area.width + over, bottom: top - area.height - over };
+    field.place(red, wall + 0.5, distance);
 
-    ink.material.clippingPlanes = [cutter];
-    ink.material.clipShadows = true;
-
-    // --- The key: as high as the name, like one more letter behind it.
-    const unit3d = tall / 100;
-    const level = (words.top + words.bottom) / 2;
-    const wide = (KEY_SIZE.width + 2 * KEY_SIZE.rim) * unit3d;
-    const place = { x: words.right + 0.26 * tall + wide / 2, y: level };
-    // On a phone it is built where he stood, below the name.
-    const ground = height / 2 - box.height;
-    const spot = phone ? { x: (words.left + words.right) / 2 - 0.06 * width, y: words.bottom + (ground - words.bottom) * 0.46 } : place;
-
-    // --- The cursor: out of the key, and once over the whole name.
-    const first = letters[0];
-    const start = place.x - 0.1 * tall;
-    const past = first.x - first.width / 2 - 0.12 * tall;
-    const run = curve([[TIME.enter - 0.01, start], [TIME.enter + 0.05, words.right + 0.1 * tall], [TIME.hit, past], [TIME.pin, past - 0.1 * tall]]);
-    const runner = (t: number) => run(t)[0];
-    /** The moment at which it is at `x`. */
-    const release = (x: number) => {
-      let [low, high] = [TIME.enter as number, TIME.hit as number];
-      for (let i = 0; i < 24; i++) {
-        const middle = (low + high) / 2;
-        if (runner(middle) > x) low = middle;
-        else high = middle;
-      }
-      return high;
-    };
+    // --- The trick. The camera shows it.
+    const fingers = new Vector3(turned.x + photos.fingers.x * turned.size, turned.y - photos.fingers.y * turned.size, 0);
+    const stage: Stage = { phone, field: red, behind: wall + 0.5, distance, fingers, words, depth, ground: height / 2 - box.height, width };
+    const spots = layout(stage);
     const path = createCamera({
-      phone, width, height, hero: box.height, distance, words, spot, cursor: runner,
-      key: { ...place, width: wide, height: tall },
+      phone, width, height, hero: box.height, distance, words, spots,
       person: { left: turned.x + REACH.left * turned.size, top: turned.y - REACH.top * turned.size - (phone ? SINK * box.height : 0) },
     });
-    const redInk = ink.clone(0.9, 0.6, RED, RED);
-    redInk.solid = 0.35;
-    const pixelInk = ink.clone(0.9, 0.7, "#ffffff");
-    pixelInk.solid = 1;
     const group = new Group().add(...letters.map(({ mesh }) => mesh), role);
     scene.add(group);
 
-    const where = {
-      build: new Vector3(spot.x, spot.y, -depth + 0.3 * tall),
-      press: new Vector3(place.x, place.y, -depth + 0.3 * tall),
-    };
-    key.place(letters, where.build, unit3d, -depth, words, phone);
-    dot.material = dotInk.material;
-    cursor.material = redInk.material;
     paper.position.z = -wall;
 
-    // --- What casts shadows: the name, and the key in both its places. The map is just fine enough for that.
-    const [low, far] = [Math.min(spot.y, place.y) - 0.75 * tall, place.x + 1.1 * tall];
-    const reach = { x: (words.left + far) / 2, y: (words.top + low) / 2, spread: Math.max(far - words.left, words.top - low) * 0.58 };
+    // --- What casts shadows: the name and the cards. The map is just fine enough for that.
+    const { fan } = spots;
+    const [low, far] = [fan.y + Math.cos(fan.open) * fan.reach - fan.card, Math.max(spots.jack.x + spots.jack.w * 0.6, words.right + 0.8 * tall)];
+    const near = words.left - 0.8 * tall;
+    const reach = { x: (near + far) / 2, y: (words.top + 0.6 * tall + low) / 2, spread: Math.max(far - near, words.top + 0.6 * tall - low) * 0.56 };
     const map = reach.spread > 420 ? 1024 : 512;
     if (sun.shadow.mapSize.x !== map) {
       sun.shadow.mapSize.setScalar(map);
@@ -234,7 +187,6 @@ export async function createHeroView(
     }
 
     // --- The ripple: from his fingers over the name. The letters answer from right to left.
-    const fingers = new Vector3(turned.x + photos.fingers.x * turned.size, turned.y - photos.fingers.y * turned.size, 0);
     const middle = new Vector3((words.left + words.right) / 2, (words.top + words.bottom) / 2, 0);
     ripple.place(fingers, middle, 0.16 * tall);
     const range = Math.max(...letters.map((l) => Math.hypot(l.x - fingers.x, l.y - fingers.y))) + 0.4 * tall;
@@ -246,23 +198,19 @@ export async function createHeroView(
 
     // --- Where it all ends: the headline of About.
     const headline = createHeadline(about, ink, neutral, distance, width - 6);
-    const pixels = createPixels(letters.filter((_, i) => i !== FULL_STOP), depth, tall, tall / (phone ? 15 : 19), pixelInk.material, release, headline.goals);
-    const last = headline.cursor(TIME.end);
+    const trick = createTrick(deck, cards, jack, stage, headline.dealt);
     return {
-      phone, width, height, box, distance, depth, tall, words, level, ink, dotInk, redInk, letters, role, rest, turned, wall, unit3d, runner, path, where, range, answers, headline, pixels, last, reach,
-      stop, heroHeight: box.height,
-      /** How wide the cursor is on its way down the page. */
-      size: phone ? 10 : clamp(width * 0.0088, 10, 15),
+      phone, width, height, box, distance, tall, ink, dotInk, letters, role, rest, turned, wall, path, range, answers, headline, trick, reach, heroHeight: box.height,
+      /** How wide the Jack is on its way down the page. */
+      size: phone ? 30 : clamp(width * 0.032, 34, 54),
       dispose() {
         scene.remove(group);
         letters.forEach(({ mesh }) => mesh.geometry.dispose());
         role.geometry.dispose();
         role.material.map?.dispose();
         role.material.dispose();
-        pixels.mesh.removeFromParent();
-        pixels.dispose();
         headline.dispose();
-        [ink, dotInk, redInk, pixelInk].forEach(({ material }) => material.dispose());
+        [ink, dotInk].forEach(({ material }) => material.dispose());
         ink.disposeMap();
       },
     };
@@ -289,7 +237,7 @@ export async function createHeroView(
     page = null;
     logos.place([]);
     if (!state.playing) return;
-    page = createPagePath([set.last.x, set.last.y], story.scrollOf(TIME.page + 0.02), set.size);
+    page = createPagePath([set.headline.seat.x, set.headline.seat.y], story.scrollOf(TIME.page + 0.02), set.size);
     logos.place(page.entries);
     if (page.anchors.work > 0) restoreAnchors = moveAnchors(hold, page.anchors);
     if (arrived) story.refresh();
@@ -317,25 +265,14 @@ export async function createHeroView(
   window.addEventListener("pointermove", move, { passive: true });
   document.documentElement.addEventListener("pointerleave", leave);
 
-  let before = 0;
-  let since = 100;
   let size = "";
   let last = "";
-  /** When the page last moved. A cursor blinks only while nobody types. */
-  let moved = 0;
-  let stood = NaN;
-  const blink = () => {
-    const now = performance.now() / 1000;
-    if (state.scroll !== stood) [stood, moved] = [state.scroll, now];
-    const idle = now - moved - REST;
-    return idle < 0 || Math.floor(idle / BLINK) % 2 === 1;
-  };
   /** Everything a frame of the page part depends on. */
-  const moment = () => `${window.scrollY} ${state.scroll.toFixed(2)} ${state.now} ${blink()}`;
+  const moment = () => `${window.scrollY} ${state.scroll.toFixed(2)} ${state.now}`;
   const target = new Vector3();
-  const spot = new Vector3();
+  const turn = new Quaternion();
   const upright = new Quaternion();
-  const way = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  const euler = new Euler();
 
   const aimLight = (at: Vector3, spread: number) => {
     sun.target.position.copy(at);
@@ -348,33 +285,9 @@ export async function createHeroView(
     lens.updateProjectionMatrix();
   };
 
-  /** The full stop: out of the name in one curve, and down between the open parts of the key. */
-  const moveDot = (t: number) => {
-    const { stop, unit3d, tall, depth } = set;
-    const [leaves, lands] = TIME.dot;
-    dot.visible = t >= leaves && t < TIME.lit[0];
-    if (!dot.visible) return;
-    const p = clamp((t - leaves) / (lands - leaves), 0, 1);
-    const e = p * p * (2.2 - 1.2 * p);
-    const shut = ramp(t, ...TIME.close);
-    const [a, b, c, d] = way;
-    a.set(stop.x, stop.y, -depth / 2);
-    // On top of the stem, under the cap.
-    d.set(spot.x + 5 * unit3d, spot.y, spot.z + lerp(124, 14, shut) * unit3d);
-    b.set(a.x + (d.x - a.x) * 0.1, a.y + 0.9 * tall, 0.7 * tall);
-    c.set(d.x, d.y + 1.15 * tall, d.z);
-    const u = 1 - e;
-    dot.position.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * e).addScaledVector(c, 3 * u * e * e).addScaledVector(d, e * e * e);
-    const shrink = ramp(p, 0.05, 0.75);
-    const small = 17 * unit3d;
-    dot.scale.set(lerp(stop.width, small, shrink), lerp(stop.height, small, shrink), lerp(depth, small * 0.8, shrink));
-    const turn = Math.PI * 2 * ramp(p, 0.05, 0.95);
-    dot.rotation.set(turn * 0.5, turn * 0.5, 0);
-  };
-
   /**
    * From the hero's space into the page's, so that everything looks exactly the same through the
-   * resting camera. From TIME.over on the pixels and the cursor live there.
+   * resting camera. From TIME.over on the cards live there.
    */
   const toPage = new Matrix4();
   const bridge = (focus: number, lift: number) => {
@@ -396,8 +309,6 @@ export async function createHeroView(
     state.now = state.wave = PREPARE[prepared++];
     view.render(renderer, 0, 0);
     state.now = state.wave = 0;
-    before = 0;
-    since = 100;
     return true;
   };
 
@@ -415,7 +326,7 @@ export async function createHeroView(
       size = next;
       cast = seen = "";
     },
-    render(_renderer, time, delta) {
+    render(_renderer, time) {
       const { now: t, wave } = state;
       if (stale) measurePage();
       // The canvas stays put when the hero is let go, so its picture is lifted along with it.
@@ -423,7 +334,7 @@ export async function createHeroView(
       const lift = Math.max(0, top - hero.getBoundingClientRect().top);
       const onPage = (left: number, y: number): [number, number] => [left - set.box.left - set.width / 2, set.height / 2 - (y - top)];
 
-      // --- The page after the hero: dividers, lists, cards and the full stop follow the cursor.
+      // --- The page after the hero: dividers, lists, cards and the full stop follow the Jack.
       const along = page ? page.distance(state.scroll) : 0;
       page?.update(along, state.scroll);
       const drawFlight = () => {
@@ -437,7 +348,7 @@ export async function createHeroView(
           renderer.clearDepth();
           renderer.render(logos.scene, pageCamera);
         }
-        flightScene.update(page, along, set.last, set.size, (x, y) => onPage(x, y - flown), set.distance, blink());
+        flightScene.update(page, along, set.headline.seat, set.size, (x, y) => onPage(x, y - flown), set.distance);
         renderer.clearDepth();
         renderer.render(flightScene.scene, pageCamera);
       };
@@ -447,23 +358,20 @@ export async function createHeroView(
         drawFlight();
         return;
       }
-      const { letters, tall, depth, headline, pixels, width, height, rest, turned, runner, unit3d, words, level } = set;
-
-      // One flash per pass, forwards only, and never when a link jumps straight past it.
-      const passed = (cue: number) => before < cue && t >= cue && t - before < 0.25;
-      since = passed(TIME.enter) ? 0 : since + delta;
-      before = t;
+      const { letters, tall, headline, trick, width, height, rest, turned } = set;
 
       // Until the first scroll the name is the real text; the letters then start as its exact copy.
       const act = t > 0.004 ? "3d" : "page";
       if (hero.dataset.act !== act) hero.dataset.act = act;
 
-      // --- Camera: only the path, and a small knock when the key hits the ground.
-      const kick = Math.exp(-since * 8) * Math.sin(since * 20);
       const view = set.path.pose(t);
-      camera.look(kick * 5, -kick * 7, view.slice(0, 3) as V3, view.slice(3, 6) as V3, view[6], lift);
+      camera.look(0, 0, view.slice(0, 3) as V3, view.slice(3, 6) as V3, view[6], lift);
 
-      // --- Him, in front of the field. His shadow falls away from the cursor.
+      // --- The wall steps back once the last cards have left it, so they can fly behind the name, and comes back after them.
+      const wall = lerp(set.wall, Math.max(set.wall, trick.room), ramp(t, 0.6, 0.78) * (1 - ramp(t, TIME.blow + 0.04, TIME.pin)));
+      paper.position.z = -wall;
+
+      // --- Him, in front of the wall. His shadow falls away from the cursor.
       const here = t < TIME.gone;
       person.mesh.visible = here;
       if (here) {
@@ -472,88 +380,51 @@ export async function createHeroView(
         person.show(pose.photo(t), renderer);
         const go = ramp(t, TIME.turn[0], 0.15);
         const mix = (key: "x" | "y" | "size") => lerp(rest[key], turned[key], go);
-        person.place(mix("x"), mix("y") - (set.phone ? SINK * set.heroHeight * ramp(t, TIME.leave[0], TIME.leave[1]) : 0), mix("size"), set.wall, light);
+        person.place(mix("x"), mix("y") - (set.phone ? SINK * set.heroHeight * ramp(t, TIME.leave[0], TIME.leave[1]) : 0), mix("size"), wall, light);
       }
       person.shadow = here ? SHADE * (1 - ramp(t, TIME.leave[1] - 0.09, TIME.leave[1])) : 0;
 
-      // --- The red field: from behind him into the name. From there on it is the full stop.
-      const drawn = clamp((t - TIME.field[0]) / (TIME.field[1] - TIME.field[0]), 0, 1);
-      field.update(drawn, camera.position);
-      // From 0.87 on it has left the wall, and the wall gets its shadow back.
-      person.clean(field.mesh, drawn < 0.87 ? ramp(drawn, 0.05, 0.45) : 0);
-      field.mesh.visible = drawn < 1;
+      field.mesh.visible = t < TIME.field[0];
 
-      // --- Letters: thickness, one tremble as the ripple goes by, and another as the key is pressed and the cursor comes.
+      // --- Letters: thickness, and one tremble as the ripple goes by.
       const solid = ramp(t, ...TIME.solid);
-      const settled = ramp(t, TIME.field[1], TIME.field[1] + 0.12);
-      set.ink.solid = solid;
-      // The full stop stays flat until the field has landed on it, so nothing jumps.
-      set.dotInk.solid = settled;
+      set.ink.solid = set.dotInk.solid = solid;
       paper.material.opacity = SHADE * solid;
-      const at = runner(t);
-      const running = t > TIME.enter;
-      const paged = t >= TIME.over;
-      cutter.constant = running ? at : 1e6;
       letters.forEach((letter, i) => {
         const s = (wave - set.answers[i]) / 0.12;
         const answer = s > 0 && s < 1.2 ? Math.sin(s * 15) * Math.exp(-s * 3.6) * (1 - ramp(s, 0.8, 1.2)) : 0;
-        const near = running ? Math.exp(-(((at - letter.x) / (0.4 * tall)) ** 2)) * Math.sin(t * 190 + i) : 0;
-        const knock = kick * Math.exp(-(words.right - letter.x) / (1.6 * tall));
-        letter.mesh.position.set(letter.x, letter.y, answer * 0.02 * tall - knock * 0.05 * tall);
-        letter.mesh.rotation.set(answer * 0.05 + near * 0.008 + knock * 0.03, answer * 0.075 + near * 0.014, near * 0.005);
-        letter.mesh.scale.z = Math.max(i === FULL_STOP ? settled : solid, 0.0001);
-        letter.mesh.visible = act === "3d" && t < TIME.hit;
+        letter.mesh.position.set(letter.x, letter.y, answer * 0.02 * tall);
+        letter.mesh.rotation.set(answer * 0.05, answer * 0.075, 0);
+        letter.mesh.scale.z = Math.max(solid, 0.0001);
+        letter.mesh.visible = act === "3d";
       });
-      if (t >= TIME.dot[0]) letters[FULL_STOP].mesh.visible = false;
       set.role.material.opacity = 1 - ramp(wave, TIME.field[0] - 0.02, TIME.field[0] + 0.08);
       set.role.visible = act === "3d" && set.role.material.opacity > 0;
 
-      // --- The key: never while he is there. Ready to be pressed, its arrow blinks like a cursor.
-      spot.lerpVectors(set.where.build, set.where.press, ramp(t, ...TIME.load));
-      key.group.visible = !here && t > TIME.build[0];
-      const beat = 0.5 + 0.5 * Math.cos((time * Math.PI) / BLINK);
-      if (key.group.visible) key.update(t, spot, unit3d, set.wall, beat, kick);
-      else key.glow.strength = key.lamp.intensity = 0;
-      moveDot(t);
-
-      // --- The cursor: a full stop as it leaves the key, as high as the name when it reaches it.
-      const grown = ramp(t, TIME.enter, TIME.enter + 0.09);
-      const block = {
-        x: at, y: level, z: lerp(-depth * 0.4, -depth * 0.46, grown),
-        w: lerp(0.15, 0.13, grown) * tall, h: lerp(0.17, 1.13, grown) * tall, d: lerp(0.15 * tall, depth * 1.1, grown),
-      };
-      const focus = camera.position.distanceTo(target.set(view[3], view[4], view[5]));
+      // --- The cards. In the end they belong to the page: each becomes a letter of the headline, and the Jack sits down behind it.
+      const paged = t >= TIME.over;
       const parent = paged ? headline.scene : scene;
-      if (cursor.parent !== parent) parent.add(cursor);
-      if (pixels.mesh.parent !== parent) parent.add(pixels.mesh);
-      cursor.visible = running && t < TIME.page;
-      cursor.rotation.set(0, 0, 0);
-      cursor.position.set(block.x, block.y, block.z);
-      cursor.scale.set(block.w, block.h, block.d);
-      if (paged) {
-        bridge(focus, lift);
-        cursor.position.applyMatrix4(toPage);
-        const k = set.distance / focus;
-        const typed = headline.cursor(t);
-        const go = ramp(t, TIME.over, TIME.land[0] + 0.16);
-        const [x, y] = onPage(typed.x, typed.y - window.scrollY);
-        cursor.position.lerp(target.set(x, y, headline.thick * 0.2), go);
-        cursor.quaternion.setFromRotationMatrix(toPage).slerp(upright, go);
-        cursor.scale.multiplyScalar(k).lerp(target.set(typed.w, typed.h, headline.thick * 1.6), go);
-        if (go === 1) cursor.visible &&= blink();
-      }
-      pixels.update(t, paged ? toPage : null, (x, y) => onPage(x, y - window.scrollY), headline.thick);
-      const burning = running && !paged ? grown * (1 - ramp(t, TIME.hit - 0.05, TIME.over)) : 0;
-      cursorLamp.position.set(at + 0.1 * tall, level, 0.42 * tall);
-      cursorLamp.intensity = burning * 520;
-      cursorGlow.mesh.position.set(at, level, 1.5 - set.wall);
-      cursorGlow.mesh.scale.set(1.1 * tall, 2.1 * tall, 1);
-      cursorGlow.strength = burning * 0.26;
+      if (cards.mesh.parent !== parent) parent.add(cards.mesh, jack.mesh);
+      if (paged) bridge(camera.position.distanceTo(target.set(view[3], view[4], view[5])), lift);
+      const onHeadline = (x: number, y: number) => onPage(x, y - contentScroll());
+      headline.update(t, paged ? target.set(view[3], view[4], -wall).applyMatrix4(toPage).z : 0);
+      trick.update(t, time, paged ? toPage : null, onHeadline, headline.print);
+      trick.jack(t, time, paged ? toPage : null, (pose, look) => {
+        if (!paged) return;
+        const { seat } = headline;
+        const go = ramp(t, TIME.over, TIME.land[1] - 0.03);
+        const [x, y] = onHeadline(seat.x, seat.y);
+        pose.place.lerp(target.set(x, y, 3), go);
+        pose.place.z += Math.sin(Math.PI * go) * 1.1 * tall;
+        pose.turn.slerp(upright, go).multiply(turn.setFromEuler(euler.set(0, 0, -Math.PI * 2 * go)));
+        [pose.w, pose.h] = [lerp(pose.w, seat.w, go), lerp(pose.h, seat.h, go)];
+        look.lit = 0.45;
+      });
 
       // --- Shadows. The light stands still over everything that casts one.
       aimLight(target.set(set.reach.x, set.reach.y, 0), set.reach.spread);
-      const moving = t > TIME.build[0] && t < TIME.over + 0.02;
-      const casting = `${set.width} ${solid.toFixed(3)} ${settled.toFixed(3)} ${moving ? t.toFixed(4) : t > TIME.enter} ${kick.toFixed(3)}`;
+      const moving = t > TIME.field[0] && t < TIME.over + 0.02;
+      const casting = `${set.width} ${solid.toFixed(3)} ${moving ? `${t.toFixed(4)} ${time}` : t > 1}`;
       // --- First the hero, down to its lower edge ...
       const edge = Math.max(0, Math.round(set.heroHeight - lift));
       const redraw = casting !== cast && t > 0.004 && edge > 0;
@@ -574,8 +445,7 @@ export async function createHeroView(
           camera.layers.set(0);
         }
       }
-      // ... and then, on the page itself, the pixels and the headline they are typed into.
-      headline.update(t, onPage, paged ? target.set(set.path.pose(t)[3], level, -set.wall).applyMatrix4(toPage).z : 0);
+      // ... and then, on the page itself, the cards and the headline they are dealt as.
       if (headline.active(t)) {
         renderer.shadowMap.autoUpdate = true;
         renderer.setScissor(0, 0, width, height);
@@ -604,12 +474,12 @@ export async function createHeroView(
         eased.x = damp(eased.x, pointer.x, 2.6, seconds);
         eased.y = damp(eased.y, pointer.y, 2.6, seconds);
       }
-      // Only the waiting key, and the knock after it, go on by themselves.
-      const alive = snapping || (t > TIME.lit[0] && t < TIME.enter + 0.02) || since < 1;
+      // The cards never quite stand still, except in the page.
+      const alive = snapping || (t > TIME.field[0] && t < TIME.over);
       // While he raises his hand, a new photo is the only change there is.
       const quiet = t > TIME.solid[1] && t < TIME.field[0] - 0.02;
       const place = quiet ? set.path.pose(t).map((value) => value.toFixed(2)) : `${t} ${window.scrollY}`;
-      const next = `${place} ${state.wave} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size} ${t > TIME.page - 0.06 && blink()}`;
+      const next = `${place} ${state.wave} ${pose.photo(t)} ${uploaded && pose.photo(t) > 0} ${eased.x.toFixed(3)} ${eased.y.toFixed(3)} ${size}`;
       const same = !stale && !alive && !firing && next === seen;
       seen = next;
       return same;
@@ -624,8 +494,8 @@ export async function createHeroView(
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();
-      [frames, person, field, key, cursorGlow, ripple].forEach((item) => item.dispose());
-      [dot.geometry, cursor.geometry, paper.geometry, paper.material, wear, warm, neutral, sun].forEach((item) => item.dispose());
+      [frames, person, field, cards, jack, deck.sheet.map, court.map, ripple].forEach((item) => item.dispose());
+      [paper.geometry, paper.material, wear, warm, neutral, sun].forEach((item) => item.dispose());
     },
   };
   return view;
