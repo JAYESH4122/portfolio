@@ -1,4 +1,5 @@
 import { CanvasTexture, ExtrudeGeometry, Group, Mesh, MeshPhysicalMaterial, NoColorSpace, Shape, SRGBColorSpace, type BufferGeometry, type Material, type Texture } from "three";
+import { CARD_H as H, CARD_W as W, WAVE } from "./card-wave";
 import { glyphShapes } from "./letters";
 
 /** Width, height and thickness, in units of the flyer. */
@@ -8,8 +9,6 @@ export const LEAN = 0.52;
 
 /** The red is a little deeper than the page's: the light on the card brings it back to that. */
 const [RED, INK, PAPER] = ["#ba1711", "#111111", "#ece7dd"];
-/** Size of the drawings, in pixels. */
-const [W, H] = [568, 960];
 
 type Paint = CanvasRenderingContext2D;
 
@@ -70,16 +69,14 @@ function redSide(paint: Paint, ground: string, line: string) {
   paint.rect(46, 46, W - 92, H - 92);
   paint.clip();
   paint.translate(W / 2, H / 2);
-  for (let i = 0; i < 11; i++) {
-    const size = 74 * 1.34 ** i;
+  WAVE.forEach(({ size, turn, line }, i) => {
     paint.save();
-    paint.rotate((i * 11 * Math.PI) / 180);
-    // Strong at the full stop, finer the further it has come.
-    paint.lineWidth = 15 * 0.88 ** i;
+    paint.rotate((turn * Math.PI) / 180);
+    paint.lineWidth = line;
     if (i) paint.strokeRect(-size / 2, -size / 2, size, size);
     else block(paint, 0, 0, size);
     paint.restore();
-  }
+  });
   paint.restore();
 }
 

@@ -318,56 +318,62 @@ body:has(.hero-track) > .header { display: none; }
 /* ---------- Contact ---------- */
 
 /*
-  Two sheets on each other, with the headline in the same place on both. The card lands on the
-  paper as the full stop, and from there the red one opens. page-path.ts says when, and where
-  the full stop is (--stop-x, --stop-y).
+  The headline, and the card that has landed beside it as its full stop. The card is a square of
+  --card; everything on it and the trail above it are sized by that.
 */
-.contact { container-type: inline-size; position: relative; overflow: clip; }
-.contact-sheet {
-  /* As wide as every line of the headline is. */
-  --measure: min(100cqi - 2 * var(--gutter), 204svh);
+/* Its own layer, so the trail can lie behind the headline. */
+.contact { container-type: inline-size; isolation: isolate; overflow: clip; }
+.contact h2 { padding: 44px var(--gutter) 0; font-size: min(56px, 14vw); line-height: 1.08; }
+.landing { --card: min(100cqi - 2 * var(--gutter) - 28px, 340px); position: relative; width: var(--card); height: var(--card); margin: 52px auto 56px; }
+.calling-card {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 48px;
-  min-height: 80svh;
-  padding: 44px var(--gutter) 32px;
+  padding: 7.5%;
+  background: var(--red);
+  color: var(--paper);
+  font-size: calc(0.05 * var(--card));
+  font-style: normal;
+  /* The flying card comes to rest at the same angle: page-path.ts reads it here. */
+  rotate: 7deg;
+  box-shadow: 0 2px 5px rgb(17 17 17 / 0.2), 0 calc(0.085 * var(--card)) calc(0.15 * var(--card)) calc(-0.045 * var(--card)) rgb(17 17 17 / 0.45);
 }
-.contact-paper { position: absolute; inset: 0; }
-.contact-red { position: relative; background: var(--red); color: var(--paper); }
-@media (prefers-reduced-motion: no-preference) { .contact-red { clip-path: inset(0); transition: clip-path 1s cubic-bezier(0.55, 0, 0.1, 1); } }
-.contact-red[data-away]:not(:focus-within) { clip-path: inset(var(--stop-y) calc(100% - var(--stop-x)) calc(100% - var(--stop-y)) var(--stop-x)); }
-.contact-red :focus-visible { outline-color: var(--paper); }
+.calling-card a { display: flex; align-items: center; width: fit-content; min-height: max(2.1em, 32px); text-underline-offset: 0.25em; }
+@media (pointer: coarse) { .calling-card a { min-height: 44px; } }
+.calling-card a:hover { text-decoration: underline; }
+.calling-card :focus-visible { outline-color: var(--paper); }
+.calling-card .contact-email { margin-bottom: 0.4em; font-size: 1.62em; font-weight: 500; letter-spacing: -0.035em; white-space: nowrap; }
 
-/* The numbers are the widths of the lines in Anton, in em, from ink to ink; the margins take away the space before the first letter. */
-.contact-title { font-family: var(--anton); font-weight: 400; line-height: 0.875; letter-spacing: 0; text-transform: uppercase; white-space: nowrap; }
-.contact-title > span, .line-build > span { display: block; }
-.line-build > span { font-size: calc(var(--measure) / 4.146); margin-left: -0.031em; }
-.line-build > span + span { font-size: calc(var(--measure) / 4.178); margin-left: -0.016em; }
-.line-build > span + span, .contact-title .line-meaningful { margin-top: calc(var(--measure) * 0.035); }
-.line-meaningful { font-size: calc(var(--measure) / 4.793); margin-left: -0.031em; }
+.landing-trail { position: absolute; z-index: -1; inset: 0; background: var(--red); }
+/* The colours the light gives the flying card as it comes to rest. */
+.calling-back { position: absolute; inset: 0; width: 100%; height: 100%; background: #aa160d; color: #cbbfae; fill: none; stroke: currentColor; opacity: 0; pointer-events: none; }
+/* Up and away to the right, clear of the headline on a phone. */
+.landing-trail:nth-child(1) { translate: 6% -18%; rotate: 18deg; opacity: 0.26; }
+.landing-trail:nth-child(2) { translate: 24% -36%; rotate: 33deg; opacity: 0.17; }
+.landing-trail:nth-child(3) { translate: 46% -58%; rotate: 52deg; opacity: 0.11; }
+.landing-trail:nth-child(4) { translate: 68% -84%; rotate: 74deg; opacity: 0.07; }
 
-.contact-paper .full-stop { color: var(--red); opacity: var(--in, 1); }
-/* It has become the field, so on the red sheet it is printed again, once the field is there. */
-.contact-red .full-stop { display: inline-block; color: var(--ink); transform-origin: 50% 82%; }
-@media (prefers-reduced-motion: no-preference) { .contact-red .full-stop { transition: scale 0.35s 0.75s cubic-bezier(0.16, 1, 0.3, 1); } }
-.contact-red[data-away]:not(:focus-within) .full-stop { scale: 0; transition-delay: 0s; }
-
-.contact-details { display: grid; gap: 20px; font-style: normal; }
-.contact-details p > * { display: flex; align-items: center; width: fit-content; min-height: 1.75em; }
-.contact-details p > a { min-height: 44px; }
-.contact-details a, .contact-copy { text-decoration: underline 1px transparent; text-underline-offset: 0.28em; transition: text-decoration-color 0.2s ease-out; }
-.contact-details a:hover { text-decoration-color: currentColor; }
-.contact-email { display: block; width: fit-content; padding-block: 4px; font-size: calc(var(--measure) / 10.9); font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; }
-.contact-copy { min-height: 44px; text-decoration-color: rgb(236 231 221 / 0.5); cursor: pointer; }
-.contact-copy:hover { text-decoration-color: currentColor; }
-@container (min-width: 600px) {
-  .contact-details { grid-template-columns: auto auto; justify-content: space-between; }
-  .contact-write { grid-column: 1 / -1; }
-  .contact-details p > * { min-height: 44px; }
+@media (min-width: 600px) and (max-width: 899.98px) {
+  .contact { display: flex; align-items: flex-end; justify-content: space-between; padding: 72px calc(var(--gutter) + 24px) 56px var(--gutter); }
+  .contact h2 { padding: 0; }
+  .landing { --card: clamp(260px, 62svh, 340px); flex: none; margin: 0; }
 }
 
-/* One pixel up, over the seam of the sheets above it. */
+/* The flying card is replaced by this one in the same place, so it is there at once; only the words and the trail fade in. */
+.landing[data-away]:not(:focus-within) :is(.calling-card, .landing-trail) { opacity: 0; }
+.landing[data-away]:not(:focus-within) .calling-card > * { opacity: 0; }
+.landing[data-away]:not(:focus-within) .calling-card > .calling-back { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .landing:not([data-away]) .calling-card > * { transition: opacity 0.4s 0.1s ease-out; }
+  .landing:not([data-away]) .landing-trail { transition: opacity 0.5s ease-out; }
+  .landing:not([data-away]) .landing-trail:nth-child(2) { transition-delay: 0.06s; }
+  .landing:not([data-away]) .landing-trail:nth-child(3) { transition-delay: 0.12s; }
+  .landing:not([data-away]) .landing-trail:nth-child(4) { transition-delay: 0.18s; }
+}
+
+/* One pixel up, over the seam of the section above it. */
 .footer { position: relative; margin-top: -1px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 22px var(--gutter) 18px; background: var(--ink); color: var(--paper); }
 .footer :focus-visible { outline-color: var(--paper); }
 .footer-name { font: 400 22px/1.1 var(--anton); text-transform: uppercase; }
@@ -424,14 +430,13 @@ body:has(.hero-track) > .header { display: none; }
   .work-end { padding-block: calc(26 * var(--u)); }
   .work-stamp .stamp { font-size: calc(20 * var(--u)); }
   /* Together with the footer, the last screen. */
-  .contact-sheet { gap: calc(20 * var(--u)); min-height: calc(100svh - var(--header) - var(--footer) + 1px); padding-block: calc(22 * var(--u)) calc(18 * var(--u)); }
-  .contact-title .line-build { display: flex; font-size: calc(var(--measure) / 8.598); margin-left: -0.031em; white-space: pre; }
-  .line-build > span, .line-build > span + span { margin: 0; font-size: inherit; }
-  .contact-title .line-meaningful { margin-top: calc(var(--measure) * 0.02); }
-  .contact-details { grid-template-columns: 1fr auto auto; align-items: last baseline; gap: calc(36 * var(--u)); max-width: var(--measure); }
-  .contact-details p > *, .contact-copy { min-height: 1.75em; }
-  .contact-write { grid-column: auto; display: flex; align-items: baseline; gap: calc(12 * var(--u)); }
-  .contact-email { padding: 0; font-size: calc(var(--measure) / 30); }
+  /* Headline and card stand on one line. min-height: together with the footer, the last screen. */
+  .contact { display: flex; align-items: flex-end; justify-content: space-between; min-height: calc(100svh - var(--header) - var(--footer) + 1px); padding: calc(40 * var(--u)) calc(var(--gutter) + 8 * var(--u)) calc(38 * var(--u)) var(--gutter); }
+  .contact h2 { padding: 0; font-size: calc(62 * var(--u)); line-height: calc(64 * var(--u)); }
+  .landing { --card: max(300px, min(27cqi, 50svh)); flex: none; margin: 0; }
+  .landing-trail:nth-child(2) { translate: 16% -43%; }
+  .landing-trail:nth-child(3) { translate: 27% -72%; }
+  .landing-trail:nth-child(4) { translate: 37% -104%; }
   .footer { gap: calc(14 * var(--u)); min-height: var(--footer); padding-block: 0; }
   .footer-name { font-size: calc(13 * var(--u)); }
   .footer-note { font-size: clamp(12px, 8.4 * var(--u), 16px); }

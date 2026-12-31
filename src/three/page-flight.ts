@@ -4,8 +4,10 @@ import { CARD, createTrail, LEAN } from "./card";
 import { random, ramp } from "./motion";
 import { createKeyLight, KEY } from "./studio";
 
-/** Over this many pixels it lets go of the page and spins down onto the full stop. */
-const LANDING = 250;
+/** Over this many pixels it lets go of the page, spins down and grows into the calling card. */
+const LANDING = 380;
+/** How far the light's shadow map reaches around the card, in pixels, before it grows. */
+const REACH = 170;
 
 /**
  * The card beside the text. While it draws a line it stands on one long edge, on the paper; in
@@ -14,7 +16,7 @@ const LANDING = 250;
 export function createPageFlight(body: { geometry: BufferGeometry; material: Material | Material[] }, environment: Texture) {
   const scene = new Scene();
   scene.environment = environment;
-  const light = createKeyLight(600, 170);
+  const light = createKeyLight(600, REACH);
   light.shadow.mapSize.set(512, 512);
   light.shadow.radius = 5;
   const paper = new Mesh(new PlaneGeometry(6000, 6000), new ShadowMaterial({ color: "#111111", opacity: 0.2 }));
@@ -55,13 +57,13 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
         const down = (CARD.wide / 2) * Math.sin(LEAN) * unit + 1.5;
         const z = MathUtils.lerp(down, 4, land) + length * (0.75 * lift + 0.9 * Math.sin(Math.PI * land));
         outer.position.set(...lifted(x, y, z));
-        // It comes to rest face up, the size of the full stop it lands on.
+        // It comes to rest face up, as the calling card: its size, its tilt.
         inner.rotation.set(LEAN * (1 - land) + roll, 0, -Math.PI / 2);
-        outer.rotation.set(0, 0, heading * (1 - land) + (Math.PI / 2 - 4 * Math.PI) * land);
-        const [wide, tall] = [path.dot.width / (unit * CARD.wide), path.dot.height / (unit * CARD.tall)];
-        const small = ramp(land, 0.35, 1);
+        outer.rotation.set(0, 0, heading * (1 - land) + (Math.PI / 2 - 4 * Math.PI - MathUtils.degToRad(path.rest.tilt)) * land);
+        const [wide, tall] = [path.rest.size / (unit * CARD.wide), path.rest.size / (unit * CARD.tall)];
+        const grown = ramp(land, 0.35, 1);
         outer.scale.setScalar(unit);
-        inner.scale.set(MathUtils.lerp(1, wide, small), MathUtils.lerp(1, tall, small), 1);
+        inner.scale.set(MathUtils.lerp(1, wide, grown), MathUtils.lerp(1, tall, grown), 1);
       };
       put(distance, flyer, mesh);
       const done = distance >= route.length - 0.5;
@@ -90,6 +92,13 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
         part.scale.setScalar(length * 0.065 * (1 - ramp(q, 0.7, 1)) + 0.001);
       });
 
+      const lens = light.shadow.camera;
+      const reach = distance > route.length - LANDING ? Math.max(REACH, 0.75 * path.rest.size + 0.6 * length) : REACH;
+      if (lens.right !== reach) {
+        lens.left = lens.bottom = -reach;
+        lens.right = lens.top = reach;
+        lens.updateProjectionMatrix();
+      }
       light.target.position.set(flyer.position.x, flyer.position.y, 0);
       light.position.copy(KEY).multiplyScalar(600).add(light.target.position);
     },

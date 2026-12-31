@@ -1,4 +1,3 @@
-import { inkBox, measureLetters } from "@/three/letters";
 import { curve, ramp, settle } from "@/three/motion";
 import { isHeld, OPENED, RIP, ripHold, tearLine, tipAt } from "./rip";
 
@@ -90,8 +89,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const skills = all(".skills");
   const [track] = all(".rip-track");
   const [press] = all(".work-stamp .stamp");
-  const [stop] = all(".contact-paper .full-stop");
-  const [field] = all(".contact-red");
+  const [landing] = all(".landing");
+  const [calling] = all(".calling-card");
 
   const written = new Map<Element, Record<string, string>>();
   const write = (element: HTMLElement, name: string, value: number) => {
@@ -104,7 +103,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const clear = () => {
     written.forEach((names, element) => Object.keys(names).forEach((name) => (element as HTMLElement).style.removeProperty(name)));
     written.clear();
-    delete field.dataset.away;
+    delete landing.dataset.away;
     // The sheet over the projects follows the scroll position by itself again.
     delete track.dataset.tip;
   };
@@ -130,12 +129,9 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const [one, two] = skills.map((list) => box(list));
   const bottom = box(about).bottom;
   const margin = wide ? 15 * u : 9;
-  const dot = inkBox(measureLetters(stop)[0], parseFloat(getComputedStyle(stop).fontSize));
-  const end: Point = [dot.x, dot.y + window.scrollY - extra - pause];
-  // From where the last red field opens.
-  const fieldBox = field.getBoundingClientRect();
-  field.style.setProperty("--stop-x", `${dot.x - fieldBox.left}px`);
-  field.style.setProperty("--stop-y", `${dot.y - fieldBox.top}px`);
+  // The calling card the flying one turns into: its centre, its size and how far it is tilted, in degrees.
+  const rest = { ...box(landing, true), size: landing.offsetWidth, tilt: parseFloat(getComputedStyle(calling).rotate) || 0 };
+  const end: Point = [rest.x, rest.y];
 
   // --- Work: the tear across the sheet, and the closing stamp.
   const sheet = track.getBoundingClientRect();
@@ -265,7 +261,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     route,
     end,
     holes,
-    dot,
+    rest,
     shots: lists.flatMap(({ shots }) => shots.map(({ shot }) => shot)),
     /** Where to jump for a finished About, and for Work with all projects open. */
     anchors: { about: extra * 0.97, work: extra + pinned - box(about).top + (held ? OPENED * screen : 0) },
@@ -291,11 +287,10 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
       }
       write(press, "--press", settle(nose, pressed - 40, pressed + 50));
       const landed = distance >= route.length - 0.5;
-      write(stop, "--in", landed ? 1 : 0);
-      // The full stop opens into the red field, and scrolling up draws it together again.
-      if (landed === "away" in field.dataset) {
-        if (landed) delete field.dataset.away;
-        else field.dataset.away = "";
+      // The calling card takes the place of the flying one.
+      if (landed === "away" in landing.dataset) {
+        if (landed) delete landing.dataset.away;
+        else landing.dataset.away = "";
       }
     },
     clear,
