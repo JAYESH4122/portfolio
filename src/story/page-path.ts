@@ -90,8 +90,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const skills = all(".skills");
   const [track] = all(".rip-track");
   const [press] = all(".work-stamp .stamp");
-  const [stop] = all(".full-stop");
-  const [block] = all(".contact-card");
+  const [stop] = all(".contact-paper .full-stop");
+  const [field] = all(".contact-red");
 
   const written = new Map<Element, Record<string, string>>();
   const write = (element: HTMLElement, name: string, value: number) => {
@@ -104,8 +104,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const clear = () => {
     written.forEach((names, element) => Object.keys(names).forEach((name) => (element as HTMLElement).style.removeProperty(name)));
     written.clear();
-    delete block.dataset.away;
-    delete stop.dataset.landed;
+    delete field.dataset.away;
     // The sheet over the projects follows the scroll position by itself again.
     delete track.dataset.tip;
   };
@@ -133,6 +132,10 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const margin = wide ? 15 * u : 9;
   const dot = inkBox(measureLetters(stop)[0], parseFloat(getComputedStyle(stop).fontSize));
   const end: Point = [dot.x, dot.y + window.scrollY - extra - pause];
+  // From where the last red field opens.
+  const fieldBox = field.getBoundingClientRect();
+  field.style.setProperty("--stop-x", `${dot.x - fieldBox.left}px`);
+  field.style.setProperty("--stop-y", `${dot.y - fieldBox.top}px`);
 
   // --- Work: the tear across the sheet, and the closing stamp.
   const sheet = track.getBoundingClientRect();
@@ -207,7 +210,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   // Scraps fly wherever it crosses from one project to the next.
   const holes = held ? [0.12, 0.3, 0.5, 0.7, 0.88].map((share) => ({ distance: enter + (exit - enter) * share })) : [];
   const pressed = mark(last, seen(last[1], 0.72));
-  marks.push({ distance: route.length, scroll: Math.min(furthest - 26, seen(end[1], 0.55)), y: end[1] });
+  marks.push({ distance: route.length, scroll: Math.min(furthest - 26, seen(end[1], 0.78)), y: end[1] });
   // Nothing happens before it can be seen, and nothing moves faster than the eye follows.
   marks.forEach((item, i) => {
     if (!i) return;
@@ -289,15 +292,10 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
       write(press, "--press", settle(nose, pressed - 40, pressed + 50));
       const landed = distance >= route.length - 0.5;
       write(stop, "--in", landed ? 1 : 0);
-      if (landed !== "landed" in stop.dataset) {
-        if (landed) stop.dataset.landed = "";
-        else delete stop.dataset.landed;
-      }
-      // The red block follows once the full stop is there and the block can be seen.
-      const away = !landed || block.getBoundingClientRect().top > view * 0.9;
-      if (away !== "away" in block.dataset) {
-        if (away) block.dataset.away = "";
-        else delete block.dataset.away;
+      // The full stop opens into the red field, and scrolling up draws it together again.
+      if (landed === "away" in field.dataset) {
+        if (landed) delete field.dataset.away;
+        else field.dataset.away = "";
       }
     },
     clear,
