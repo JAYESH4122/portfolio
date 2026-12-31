@@ -21,7 +21,7 @@ export const TIME = {
   gone: 0.684,
   /** The camera comes round to the end of the name. */
   aim: [0.7, 0.98],
-  /** The full stop leaves the name, turns into a ball and waits beside the last letter. */
+  /** The full stop leaves the name, turns into a card and waits beside the last letter. */
   dot: [0.72, 1],
   /** It sets off along the name; every letter gives way under it. */
   go: 1.06,
@@ -30,7 +30,7 @@ export const TIME = {
   pin: 1.6,
   /** The pieces turn into the headline of About. */
   land: [1.7, 2.26],
-  /** From here on the ball follows the page itself. */
+  /** From here on the card follows the page itself. */
   page: 2.2,
   end: 2.85,
 } as const;

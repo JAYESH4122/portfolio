@@ -1,5 +1,5 @@
 import {
-  CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, Quaternion, ShadowMaterial, Vector3, type BufferGeometry, type Material, type Texture,
+  CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, type BufferGeometry, type Material, type Texture,
 } from "three";
 import type { PagePath } from "@/story/page-path";
 import { createSmoke } from "./air";
@@ -9,8 +9,9 @@ import { createKeyLight, KEY } from "./studio";
 const HEIGHT = 34;
 const STEPS = 36;
 
-/** The ball beside the text: it follows the page path a little above the paper, with its shadow and smoke. */
-export function createPageFlight(body: { geometry: BufferGeometry; material: Material }, brassy: boolean, environment: Texture) {
+/** The card beside the text: it follows the page path a little above the paper, turning over as it goes, with its shadow. `tall` = its height in its own units. */
+export function createPageFlight(body: { geometry: BufferGeometry; material: Material }, tall: number, environment: Texture) {
+  const brassy = false;
   const scene = new Scene();
   scene.environment = environment;
   const light = createKeyLight(600, 170);
@@ -41,14 +42,10 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   const scraps = new Group();
   scene.add(light, light.target, paper, flyer, red, smoke.mesh, scraps);
 
-  const forwards = new Vector3(1, 0, 0);
-  const sight = new Vector3();
-  const point = new Vector3();
-  const dive = new Quaternion();
 
   return {
     scene,
-    /** `toScreen` turns page positions into scene positions, `length` is the ball's length in pixels. */
+    /** `toScreen` turns page positions into scene positions, `length` is the card's length in pixels. */
     update(path: PagePath, distance: number, length: number, toScreen: (x: number, y: number) => [number, number], cameraDistance: number) {
       const { route } = path;
       const lifted = (x: number, y: number, z: number): [number, number, number] => {
@@ -63,13 +60,11 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
       const heading = distance < 1 ? -Math.PI / 2 : Math.atan2(ay - by, bx - ax);
       const z = MathUtils.lerp(HEIGHT, 4, land);
       flyer.position.set(...lifted(x, y, z));
-      flyer.rotation.set(0, 0, heading);
-      // On landing it dives into the paper along the line of sight, so its round base is what stays.
-      sight.copy(flyer.position).sub(point.set(0, 0, cameraDistance)).normalize();
-      flyer.quaternion.slerp(dive.setFromUnitVectors(forwards, sight), land);
-      const small = (path.dot.height * 3.1) / length;
+      // It turns over along its way, and comes to rest face up, the size of the full stop it lands on.
+      mesh.rotation.set((distance / 58) * (1 - land), 0, 0);
+      flyer.rotation.set(0, 0, heading * (1 - land) - (Math.PI / 2) * land);
+      const small = (path.dot.height * 3.1) / (length * tall);
       flyer.scale.setScalar((length / 3.1) * MathUtils.lerp(1, small, land));
-      if (brassy) mesh.rotation.set(0, distance / 46, -Math.PI / 2, "ZYX");
       const done = distance >= route.length - 0.5;
       flyer.visible = !done;
       const blush = ramp(land, 0.72, 0.98);

@@ -14,16 +14,16 @@ type Layout = {
   person: { left: number; top: number };
   /** Page units per millimetre of the name, at the size it was designed for. */
   mm: number;
-  /** Height of the ball's line, and its depth. */
+  /** Height of the card's line, and its depth. */
   line: { y: number; z: number };
   /** Ball x at a moment. */
   bullet: (t: number) => number;
 };
 
-/** The room kept free beside the name for the waiting ball, in millimetres. */
+/** The room kept free beside the name for the waiting card, in millimetres. */
 const ROOM = { long: 188, low: 125 };
 
-/** From the page to him and his name, to the ball beside it, and along with it. */
+/** From the page to him and his name, to the card beside it, and along with it. */
 export function createCamera({ phone, width, height, hero, distance, words, person, mm, line, bullet }: Layout) {
   const middle = height / 2 - hero / 2;
   /** Looks at a point; `share` = how much of the resting picture is seen, `side` and `up` = how far to stand off, in screens. */
@@ -35,7 +35,7 @@ export function createCamera({ phone, width, height, hero, distance, words, pers
   const tall = words.top - words.bottom;
   const centre = (words.left + words.right) / 2;
 
-  /** Where the ball sets off: right of the name, on its line. */
+  /** Where the card sets off: right of the name, on its line. */
   const fire = words.right + tall * (phone ? 0.24 : 0.34);
   const both = phone ? view(0, 0, 1, 0.09, 0.03) : view(0, 0, 1, 0.07, 0.02);
   let alone: number[];
@@ -45,7 +45,7 @@ export function createCamera({ phone, width, height, hero, distance, words, pers
     const share = 0.94;
     const top = Math.max(words.top + 0.1 * hero - (hero / 2) * share, person.top + (hero / 2) * share + 0.02 * hero);
     alone = view(centre + 0.02 * width, top, share, 0.06, 0.02);
-    // The ball, and the letter it will roll over first.
+    // The card, and the letter it will roll over first.
     const span = (0.42 * tall + ROOM.long * mm + fire - words.right) / (0.9 * width);
     aim = view(fire + (ROOM.long * mm - 0.42 * tall - (fire - words.right)) / 2, line.y - 34 * mm, span, 0.1, 0.02, -0.1);
   } else {
@@ -56,7 +56,7 @@ export function createCamera({ phone, width, height, hero, distance, words, pers
     const all = Math.max((right - words.left) / (width * 0.83), (words.top - line.y + ROOM.low * mm) / (hero * 0.62));
     aim = view(fire - 22 * mm, line.y - 26 * mm, all * 0.66, 0.13, 0.04);
   }
-  /** Beside the ball, a little ahead of it and to its right, so the letters giving way can be seen. */
+  /** Beside the card, a little ahead of it and to its right, so the letters giving way can be seen. */
   const follow = (t: number, share: number, side: number, ahead: number) =>
     view(bullet(t) - ahead * width * share, line.y - 0.05 * tall, share, side, 0.05, phone ? -0.16 : 0, line.z);
   const close = phone ? 0.5 : 0.3;
