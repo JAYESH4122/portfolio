@@ -4,6 +4,8 @@ import { isHeld, OPENED, RIP, ripHold, tearLine, tipAt } from "./rip";
 
 type Point = [x: number, y: number];
 
+const lerp = (a: number, b: number, share: number) => a + (b - a) * share;
+
 /** A logo the card fires out of the line it draws, in page positions. */
 export type Shot = { item: HTMLElement; logo: SVGElement; from: Point; to: Point; size: number; turn: number; fired: boolean };
 
@@ -217,6 +219,28 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   }
   const flight = curve(marks.map(({ scroll, distance }) => [scroll, distance]));
 
+  // --- Where it jumps and turns over, in half turns. Over paper its red side is up, over the red sheet the black one.
+  const jumps = [
+    // Out from beside the headline, and from one list to the next.
+    { from: draw[0][0] * (wide ? 0.4 : 0.15), to: draw[0][0] * 0.92, halves: 2 },
+    { from: draw[0][1], to: draw[1][0], halves: 2 },
+    { from: lerp(rule ? rule[1] + 60 : draw[1][1], enter, 0.12), to: lerp(rule ? rule[1] + 60 : draw[1][1], enter, 0.8), halves: 1 },
+    // Out of sight, beside the window.
+    { from: exit + 110, to: exit + 330, halves: 1 },
+    // Off the stamp.
+    { from: pressed + 30, to: lerp(pressed, route.length, 0.62), halves: 2 },
+      // Without room it stays down. The single half turns always happen: they say which side is up.
+  ].filter(({ from, to, halves }) => halves === 1 || to - from > 90);
+  const turned = (distance: number) => {
+    let [roll, lift] = [0, 0];
+    for (const { from, to, halves } of jumps) {
+      const share = ramp(distance, from, to);
+      roll += halves * Math.PI * share;
+      lift += Math.sin(Math.PI * share);
+    }
+    return { roll, lift };
+  };
+
   const lists = skills.map((list, i) => {
     const place = i ? two : one;
     const up = wide && i === 0;
@@ -243,6 +267,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     /** Where to jump for a finished About, and for Work with all projects open. */
     anchors: { about: extra * 0.97, work: extra + pinned - box(about).top + (held ? OPENED * screen : 0) },
     distance: (scroll: number) => flight(scroll)[0],
+    /** How far it has turned over by a distance, and how high it is off the paper, 0 to 1. */
+    turned,
     /** Puts the page in the state that belongs to a scroll position and the distance flown by then. */
     update(distance: number, scroll: number) {
       const nose = distance + bulletLength / 2;

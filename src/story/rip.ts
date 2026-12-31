@@ -100,8 +100,8 @@ export function cutSheet(track: HTMLElement): Rip {
     return { bottom: half(-1), top: half(1) };
   });
 
-  // The cards get up one after the other as the tear passes.
-  const middles = panels.map((_, i) => (width * i * 0.55) / panels.length);
+  // The cards are dealt one after the other behind the tear, once it is wide enough to see them turn.
+  const starts = panels.map((_, i) => width * (0.12 + (i * 0.5) / panels.length));
   let last = NaN;
   return {
     width,
@@ -111,7 +111,8 @@ export function cutSheet(track: HTMLElement): Rip {
       const state = tip <= 0 ? "closed" : tip >= width * (1 + TAIL) ? "open" : "opening";
       if (stage.dataset.state !== state) stage.dataset.state = state;
       panels.forEach((panel, i) => {
-        const value = 1 - (1 - clamp((tip - middles[i]) / (width * 0.55))) ** 3;
+        const share = clamp((tip - starts[i]) / (width * 0.85));
+        const value = 1 - (1 - share) ** 2 * (1 + 2 * share);
         panel.style.setProperty("--in", value.toFixed(3));
       });
       if (state !== "opening") return;

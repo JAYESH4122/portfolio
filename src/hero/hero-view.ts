@@ -1,10 +1,11 @@
 import {
-  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, ReplaceStencilOp, Shape, SRGBColorSpace, TextureLoader, Scene, Euler, ShadowMaterial, Vector3, type Material, type WebGLRenderer,
+  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ReplaceStencilOp, Scene, Euler, ShadowMaterial, Vector3, type Material, type WebGLRenderer,
 } from "three";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
 import { contentScroll, createPagePath, flightScroll, type PagePath } from "@/story/page-path";
 import { loadBrass } from "@/three/brass";
+import { CARD, cardGeometry, createCardSkin, createTrail, LEAN } from "@/three/card";
 import { createHeadline } from "@/three/headline";
 import { createInk } from "@/three/ink";
 import { createLetter, measureLetters, type Letter } from "@/three/letters";
@@ -48,31 +49,14 @@ const SINK = 0.3;
 const PREPARE = [0.3, 0.45, 0.6, 0.8, 0.98, TIME.go, TIME.go + 0.05, 1.35, TIME.pin - 0.04, 1.75, 2.05, 2.4];
 /** How long a letter takes to become solid once the ripple has reached it. */
 const POP = 0.06;
-/** The card the full stop goes on as: width, height and thickness, in units of the flyer. */
-const CARD = { wide: 1.42, tall: 2.4, thick: 0.022 };
 /**
  * Thrown like a playing card: it lies almost flat, its long side along the way, and spins about
- * its own middle. `tilt` = how far its face leans towards the camera, so the picture can be seen.
+ * its own middle. `tilt` = how far its face leans towards the camera, so the picture can be seen,
+ * `wobble` = how much that changes on the way, `pull` = how far it is drawn back first, in letters.
  */
-const THROWN = { tilt: 0.55, spin: 1.5 };
-/** On the page it stands on one long edge and scores the paper. page-flight.ts has the same angle. */
-const SCORING = new Quaternion().setFromEuler(new Euler(0, 0, -Math.PI / 2)).multiply(new Quaternion().setFromEuler(new Euler(1, 0, -Math.PI / 2)));
-
-/** A card with round corners, lying in the page and centred. */
-function cardGeometry() {
-  const [w, h, r] = [CARD.wide / 2, CARD.tall / 2, 0.035];
-  const shape = new Shape();
-  shape.moveTo(-w + r, -h);
-  shape.lineTo(w - r, -h).absarc(w - r, -h + r, r, -Math.PI / 2, 0, false);
-  shape.lineTo(w, h - r).absarc(w - r, h - r, r, 0, Math.PI / 2, false);
-  shape.lineTo(-w + r, h).absarc(-w + r, h - r, r, Math.PI / 2, Math.PI, false);
-  shape.lineTo(-w, -h + r).absarc(-w + r, -h + r, r, Math.PI, 1.5 * Math.PI, false);
-  const geometry = new ExtrudeGeometry(shape, { depth: CARD.thick, bevelEnabled: false, curveSegments: 3 }).translate(0, 0, -CARD.thick / 2);
-  // The picture covers each face once, from edge to edge.
-  const [position, uv] = [geometry.getAttribute("position"), geometry.getAttribute("uv")];
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / CARD.wide + 0.5, position.getY(i) / CARD.tall + 0.5);
-  return geometry;
-}
+const THROWN = { tilt: 0.62, spin: 1.5, wobble: 0.17, pull: 0.17 };
+/** On the page it stands on one long edge and scores the paper, see page-flight.ts. */
+const SCORING = new Quaternion().setFromEuler(new Euler(0, 0, -Math.PI / 2)).multiply(new Quaternion().setFromEuler(new Euler(LEAN, 0, -Math.PI / 2)));
 
 /**
  * One continuous take. The page opens as a plain website, and until he snaps the
@@ -96,9 +80,8 @@ export async function createHeroView(
   const pose = createPose(photos);
   // Asked for at once, next to everything else the scene needs, so they are here before the first scroll.
   const paper = new Mesh(new PlaneGeometry(9000, 9000), new ShadowMaterial({ color: "#111111", depthWrite: false }));
-  const [brass, art, person] = await Promise.all([
+  const [brass, person] = await Promise.all([
     loadBrass(),
-    new TextureLoader().loadAsync("/images/card-back.webp"),
     createPerson(photo, { set: photos, ...frames }, paper.material),
     document.fonts.ready,
     // Nothing is measured while the entrance is still playing. The scroll cue never stops, so it is not waited for.
@@ -126,12 +109,8 @@ export async function createHeroView(
   paper.receiveShadow = true;
   paper.renderOrder = -4;
   const field = createField(RED);
-  art.colorSpace = SRGBColorSpace;
-  art.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  // Dark red with gold drawn on it, on both faces, and a plain edge.
-  const cardFace = new MeshStandardMaterial({ map: art, roughness: 0.5, metalness: 0, envMap: neutral, envMapIntensity: 0.7 });
-  const cardEdge = new MeshStandardMaterial({ color: "#4a0f10", roughness: 0.6, metalness: 0, envMap: neutral, envMapIntensity: 0.7 });
-  const dot = createRedDot(cardEdge);
+  const skin = createCardSkin(neutral, renderer.capabilities.getMaxAnisotropy());
+  const dot = createRedDot(skin.materials[2]);
   const ripple = createRipple();
   // The stage is only drawn where this circle has been: it writes the mark the stage's materials ask for.
   const hole = new Mesh(
@@ -147,13 +126,14 @@ export async function createHeroView(
   };
   // The full stop as a card, once it is on its way.
   const flyer = new Group();
-  const body = new Mesh(cardGeometry(), [cardFace, cardEdge]);
+  const body = new Mesh(cardGeometry(), skin.materials);
   body.castShadow = true;
   flyer.add(body);
-  flyer.traverse((part) => part.layers.enable(LOOSE));
+  const trail = createTrail(body);
+  [flyer, trail.group].forEach((group) => group.traverse((part) => part.layers.enable(LOOSE)));
   [key, fill].forEach((light) => light.layers.enable(LOOSE));
-  scene.add(key, key.target, fill, paper, field.mesh, person.mesh, flyer, dot.mesh, hole);
-  const flightScene = createPageFlight(body, CARD.tall, warm);
+  scene.add(key, key.target, fill, paper, field.mesh, person.mesh, flyer, trail.group, dot.mesh, hole);
+  const flightScene = createPageFlight(body, neutral);
   const logos = createLogos(neutral, brass.casing.roughnessMap!);
   await logos.build(document.querySelectorAll<SVGElement>(".skill-logo"));
 
@@ -226,8 +206,10 @@ export async function createHeroView(
     const first = letters[0];
     const hit = first.x + first.width / 2;
     const fire = words.right + tall * (phone ? 0.24 : 0.34);
+    // Drawn back a little first, then let go.
+    const pull = THROWN.pull * tall;
     const flight = curve([
-      [TIME.go, fire], [TIME.go + 0.05, lerp(fire, words.right, 0.7)], [TIME.hit, hit], [TIME.pin, hit - 0.8 * tall], [TIME.pin + 0.2, hit - 1.5 * tall],
+      [TIME.dot[1], fire], [TIME.go, fire + pull], [TIME.go + 0.05, lerp(fire, words.right, 0.55)], [TIME.hit, hit], [TIME.pin, hit - 0.8 * tall], [TIME.pin + 0.2, hit - 1.5 * tall],
     ]);
     const bullet = (t: number) => flight(t)[0];
     const path = createCamera({
@@ -236,7 +218,7 @@ export async function createHeroView(
     });
     const pieceInk = ink.clone(0.75, 0.95);
     pieceInk.solid = 1;
-    const pierce = createPierce(letters.filter((_, i) => i > 0 && i !== FULL_STOP), line.y, line.z, CARD.tall * calibre, pieceInk.material);
+    const pierce = createPierce(letters.filter((_, i) => i > 0 && i !== FULL_STOP), line.y, CARD.tall * calibre, depth, tall, ink.material, pieceInk.material, neutral);
     const broken = createBreak(first, depth, pieceInk.material, line.y, phone ? 34 : 46);
     const group = new Group().add(...letters.map(({ mesh }) => mesh), role, pierce.group, broken.group);
     scene.add(group);
@@ -283,7 +265,7 @@ export async function createHeroView(
       stop, heroHeight: box.height,
       /** Where the card passes the finished headline, in document pixels. */
       beside: [phone ? width - 26 : Math.min(edge + 0.03 * width, width - 40), (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
-      bulletLength: phone ? 62 : 90,
+      bulletLength: phone ? 82 : 122,
       dispose() {
         scene.remove(group);
         letters.forEach(({ mesh }) => mesh.geometry.dispose());
@@ -356,6 +338,13 @@ export async function createHeroView(
   const moment = () => `${window.scrollY} ${state.scroll.toFixed(2)} ${state.now}`;
   const point = new Vector3();
   const target = new Vector3();
+  const beside = new Vector3();
+  const roll = new Quaternion();
+  /** The card's long axis. */
+  const LONG = new Vector3(0, 1, 0);
+  /** How fast the card is going, in moments and on the page in pixels, per second. */
+  const speed = { story: 0, page: 0 };
+  const been = { story: 0, page: 0 };
   const way = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 
   const aimLight = (at: Vector3, spread: number) => {
@@ -370,36 +359,49 @@ export async function createHeroView(
   };
 
   /**
-   * The full stop: out of the name in one curve, flattening into a card. It turns over once on the
-   * way; the first time it is seen edge on, the red block has become the card with its picture.
+   * The full stop: out of the name in one high curve, flattening into a card. It turns over twice
+   * on the way; the first time it is seen edge on, the red block has become the card, and its black side comes round.
    */
   const moveDot = (t: number) => {
     const { stop, mm, tall, depth, calibre, dotInk, start } = set;
     const [leaves, lands] = TIME.dot;
     dot.mesh.visible = false;
-    if (t < leaves || t >= TIME.go) return;
+    if (t < leaves || t >= TIME.dot[1]) return;
     const p = clamp((t - leaves) / (lands - leaves), 0, 1);
     const e = p * p * (2.2 - 1.2 * p);
     const [a, b, c, d] = way;
     a.set(stop.x, stop.y, -depth / 2);
     d.copy(start);
-    b.set(a.x + (d.x - a.x) * 0.12, a.y + 0.75 * tall, 0.6 * tall);
-    c.set(d.x, d.y + 0.4 * tall, d.z + 24 * mm);
+    b.set(a.x + (d.x - a.x) * 0.12, a.y + 0.95 * tall, 0.9 * tall);
+    c.set(d.x + 0.1 * tall, d.y + 0.62 * tall, d.z + 40 * mm);
     const u = 1 - e;
     dot.mesh.position.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * e).addScaledVector(c, 3 * u * e * e).addScaledVector(d, e * e * e);
     const shrink = ramp(p, 0.03, 0.4);
-    const turn = 2 * Math.PI * ramp(p, 0.22, 0.8);
+    const turn = 4 * Math.PI * ramp(p, 0.16, 0.92);
     const card = turn >= Math.PI / 2;
     dot.mesh.visible = !card;
     flyer.visible = card;
     flyer.position.copy(dot.mesh.position);
-    // It ends the turn lying the way it will be thrown.
-    const lie = ramp(p, 0.55, 1);
+    // It ends the turns lying the way it will be thrown.
+    const lie = ramp(p, 0.5, 1);
     flyer.rotation.set(-(Math.PI / 2 - THROWN.tilt) * lie, turn, (Math.PI / 2) * lie);
     dot.mesh.scale.set(lerp(stop.width, CARD.wide * calibre, shrink), lerp(stop.height, CARD.tall * calibre, shrink), lerp(depth, CARD.thick * calibre, shrink));
     dot.mesh.rotation.copy(flyer.rotation);
     // It arrives as the plain red that goes on from here.
     dotInk.solid = 1;
+  };
+
+  /** The card once it lies ready: drawn back, thrown through the name, and down with the pieces. */
+  const throwCard = (t: number, out: Group, beside: Vector3) => {
+    const { bullet, line, calibre, start } = set;
+    const x = bullet(t);
+    const drop = ramp(t, TIME.pin - 0.04, TIME.page - 0.06);
+    out.position.set(x, line.y, line.z).lerp(beside, drop);
+    const way = (start.x - x) / calibre;
+    const wobble = THROWN.wobble * ramp(t, TIME.go, TIME.go + 0.08);
+    out.rotation.set(-(Math.PI / 2 - THROWN.tilt) + wobble * Math.sin(way * 1.1), wobble * Math.cos(way * 1.1) - wobble, Math.PI / 2 + way / THROWN.spin);
+    // Out of the name it rights itself onto its edge, turning over once more, as it goes on down the page.
+    out.quaternion.slerp(SCORING, drop).multiply(roll.setFromAxisAngle(LONG, 2 * Math.PI * ramp(drop, 0.1, 0.9)));
   };
 
   let prepared = 0;
@@ -443,6 +445,14 @@ export async function createHeroView(
       // --- The page after the hero: dividers, lists, cards and the full stop follow the card.
       const along = page ? page.distance(state.scroll) : 0;
       page?.update(along, state.scroll);
+      if (delta > 0) {
+        // A jump is no flight.
+        const pace = (now: number, then: number, most: number) => (Math.abs(now - then) / delta > most * 4 ? 0 : clamp((now - then) / delta, -most, most));
+        speed.story = damp(speed.story, pace(t, been.story, 2), 11, delta);
+        speed.page = damp(speed.page, pace(along, been.page, 4000), 11, delta);
+      }
+      been.story = t;
+      been.page = along;
       const drawFlight = () => {
         if (!page) return;
         if (t < TIME.page) return void logos.update(onPage);
@@ -454,7 +464,7 @@ export async function createHeroView(
           renderer.clearDepth();
           renderer.render(logos.scene, pageCamera);
         }
-        flightScene.update(page, along, set.bulletLength, (x, y) => onPage(x, y - flown), set.distance);
+        flightScene.update(page, along, speed.page, set.bulletLength, (x, y) => onPage(x, y - flown), set.distance);
         renderer.clearDepth();
         renderer.render(flightScene.scene, pageCamera);
       };
@@ -464,7 +474,7 @@ export async function createHeroView(
         drawFlight();
         return;
       }
-      const { letters, line, tall, calibre, pierce, broken, headline, width, height, distance, rest, turned, bullet } = set;
+      const { letters, tall, calibre, pierce, broken, headline, width, height, distance, rest, turned, bullet } = set;
 
       // One jolt per pass, forwards only, and never when a link jumps straight past it.
       sinceHit = before < TIME.hit && t >= TIME.hit && t - before < 0.25 ? 0 : sinceHit + delta;
@@ -553,25 +563,23 @@ export async function createHeroView(
       pierce.update(flight - (CARD.tall / 2) * calibre, t > TIME.go);
       moveDot(t);
       if (t < TIME.dot[0] || t >= TIME.page) flyer.visible = false;
-      point.set(flight, line.y, line.z);
-      const drop = ramp(t, TIME.pin - 0.04, TIME.page - 0.06);
-      if (drop > 0) {
+      if (t > TIME.pin - 0.05) {
         // A place on screen, turned into a point in front of the moving camera.
         const [bx, by] = onPage(set.beside[0], set.beside[1] - window.scrollY);
         const far = (distance * calibre * 3.1) / set.bulletLength;
         target.set(bx / (width / 2), by / (height / 2), 0.5).unproject(camera).sub(camera.position).normalize();
         const straight = point.set(0, 0, -1).applyQuaternion(camera.quaternion).dot(target);
-        target.multiplyScalar(far / straight).add(camera.position);
-        point.set(flight, line.y, line.z).lerp(target, drop);
+        beside.copy(target).multiplyScalar(far / straight).add(camera.position);
       }
-      if (t >= TIME.go) {
+      if (t >= TIME.dot[1]) {
         flyer.visible = t < TIME.page;
-        flyer.position.copy(point);
-        flyer.rotation.set(-(Math.PI / 2 - THROWN.tilt), 0, Math.PI / 2 + (set.start.x - flight) / (THROWN.spin * calibre));
-        // Out of the name it rights itself onto its edge, as it goes on down the page.
-        flyer.quaternion.slerp(SCORING, drop);
+        throwCard(t, flyer, beside);
       }
-      // (It tumbles along the name, and lies flat in the page by the time it goes on down.)
+      const gap = clamp(speed.story * 0.018, -0.014, 0.014);
+      trail.update(t > TIME.go && t < TIME.page ? Math.abs(gap) / 0.008 : 0, (i, copy) => {
+        copy.scale.copy(flyer.scale);
+        throwCard(Math.max(TIME.go, t - i * gap), copy, beside);
+      });
 
       // --- The first J breaks; its pieces become the headline of About.
       broken.update(t, (i) => headline.progress(i, t));
@@ -637,7 +645,9 @@ export async function createHeroView(
       story.step(now);
       const t = state.now;
       const firing = logos.step(seconds);
-      if (t >= TIME.end) return !stale && !firing && moment() === last;
+      // The pictures behind the card fade out after it has stopped.
+      const trailing = Math.abs(speed.story) > 0.02 || Math.abs(speed.page) > 12;
+      if (t >= TIME.end) return !stale && !firing && !trailing && moment() === last;
       // The photos wait on the graphics card before they are needed.
       const uploaded = t < TIME.gone && frames.upload(renderer);
       if (t > 0 || uploaded || !calm) calm = now + 500;
@@ -650,7 +660,7 @@ export async function createHeroView(
         eased.y = damp(eased.y, pointer.y, 2.6, seconds);
       }
       // Only the snap and the hit go on by themselves.
-      const alive = snapping || sinceHit < 1;
+      const alive = snapping || sinceHit < 1 || (trailing && t > TIME.go);
       // While he raises his hand, a new photo is the only change there is.
       const quiet = t > TIME.turn[1] && t < TIME.snap - 0.01;
       const place = quiet ? set.path.pose(t).map((value) => value.toFixed(2)) : `${t} ${window.scrollY}`;
@@ -671,8 +681,8 @@ export async function createHeroView(
       window.removeEventListener("pointermove", move);
       document.documentElement.removeEventListener("pointerleave", leave);
       set.dispose();
-      [frames, person, field, dot, ripple].forEach((item) => item.dispose());
-      [body.geometry, art, cardFace, cardEdge, hole.geometry, hole.material, paper.geometry, paper.material].forEach((item) => item.dispose());
+      [frames, person, field, dot, ripple, skin, trail].forEach((item) => item.dispose());
+      [body.geometry, hole.geometry, hole.material, paper.geometry, paper.material].forEach((item) => item.dispose());
       [brass.bullet, brass.casing, brass.coin, warm, neutral, key].forEach((item) => item.dispose());
     },
   };

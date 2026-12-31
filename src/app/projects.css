@@ -82,21 +82,24 @@
 @media (min-height: 501px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   /* --u: one pixel of the drawing the two cards are arranged on, 390 by 844 on phones, 1440 by 810 on wide screens. */
   .rip .cards { --u: min(100vw / 390, 100svh / 844); position: relative; display: block; flex: 1; padding: 0; isolation: isolate; background: var(--paper) url("/images/grain.png") 0 0 / 256px 256px; perspective: calc(1300 * var(--u)); perspective-origin: 50% 46svh; }
-  .rip .card { --away: calc(1 - var(--in, 1)); position: absolute; top: calc(50svh + var(--y) * var(--u)); left: calc(50% + var(--x) * var(--u)); transform: translateY(calc(var(--away) * 34svh)) rotateX(calc(var(--away) * -34deg)); }
+  /* As the sheet tears they are dealt: up from below, turning from their backs to their faces. */
+  .rip .card { --away: calc(1 - var(--in, 1)); --turn: calc(var(--flip, 0deg) - var(--away) * 180deg); position: absolute; top: calc(50svh + var(--y) * var(--u)); left: calc(50% + var(--x) * var(--u)); transform: translate(calc(var(--away) * 9vw), calc(var(--away) * 38svh)) rotate(calc(var(--away) * 16deg)); }
   .rip .card-wearvine { --s: calc(0.68 * var(--u)); --x: -169; --y: -400; --rest: -11deg; }
   .rip .card-my-learning-brain { --s: calc(0.455 * var(--u)); --x: -179; --y: 118; --rest: 9deg; }
   .card, .card-turn, .card-sway, .card-tilt, .card-pieces { transform-style: preserve-3d; }
 
   /* Flipped by the visitor, see Cards.tsx. While it is pulled it sticks to the pointer. */
   .card-turn, .card-shade { transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1); }
-  .card-turn { transform: rotateY(var(--flip, 0deg)); }
+  .card-turn { transform: rotateY(var(--turn, var(--flip, 0deg))); }
+  /* The scrolling moves them then, and nothing else. */
+  .rip[data-state="opening"] :is(.card-turn, .card-shade) { transition: none; }
   .card[data-pulled] :is(.card-turn, .card-shade) { transition: none; }
   .card-cover { touch-action: pan-y; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
   .card[data-pulled] .card-cover { cursor: grabbing; }
   .card-flip { position: absolute; top: calc(100% + 5 * var(--u)); left: 50%; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; transform: translateX(-50%); }
   .around { width: 20px; height: 16px; transition: rotate 0.6s cubic-bezier(0.3, 0.7, 0.2, 1); }
   .card-flip[aria-pressed="true"] .around { rotate: 180deg; }
-  .card-shade { --flat: translate3d(calc(-80 * var(--s)), calc(80 * var(--s)), calc(-260 * var(--s))) scale(1.06); position: absolute; inset: 0; display: block; border-radius: calc(40 * var(--s)); background: #111; opacity: 0.22; filter: blur(calc(24 * var(--s))); transform: var(--flat) rotateY(calc(var(--rest) + var(--flip, 0deg))); pointer-events: none; }
+  .card-shade { --flat: translate3d(calc(-80 * var(--s)), calc(80 * var(--s)), calc(-260 * var(--s))) scale(1.06); position: absolute; inset: 0; display: block; border-radius: calc(40 * var(--s)); background: #111; opacity: 0.22; filter: blur(calc(24 * var(--s))); transform: var(--flat) rotateY(calc(var(--rest) + var(--turn, var(--flip, 0deg)))); pointer-events: none; }
 
   .card-tilt { transform: rotateX(var(--rx, -4deg)) rotateY(var(--ry, var(--rest))); transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .card-sway { animation: sway 7s ease-in-out infinite alternate paused; }

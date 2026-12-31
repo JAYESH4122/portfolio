@@ -1,6 +1,6 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, ShaderMaterial, TetrahedronGeometry, type Material } from "three";
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, TetrahedronGeometry, type Material, type Texture } from "three";
 import type { Letter } from "@/three/letters";
-import { random } from "@/three/motion";
+import { random, ramp } from "@/three/motion";
 
 type Stroke = { right: number; left: number };
 
@@ -20,84 +20,124 @@ function strokes(letter: Letter, y: number): Stroke[] {
   return Array.from({ length: cuts.length >> 1 }, (_, i) => ({ right: cuts[i * 2], left: cuts[i * 2 + 1] }));
 }
 
-const CHIPS = 3;
+const NAMES = ["position", "normal", "uv"] as const;
+const SIZES = [3, 3, 2];
 
-/** A strip from `right` to `left`, `half` high to each side. */
-function scar(right: number, left: number, y: number, z: number, half: number, step: number, rand: () => number) {
-  const count = Math.max(2, Math.ceil((right - left) / step));
-  const position: number[] = [];
-  const edge = () => half * (0.9 + 0.2 * rand());
-  let [up, down] = [edge(), edge()];
-  for (let i = 0; i < count; i++) {
-    const [a, b] = [right + ((left - right) * i) / count, right + ((left - right) * (i + 1)) / count];
-    const [up2, down2] = [edge(), edge()];
-    position.push(a, y + up, z, b, y + up2, z, b, y - down2, z, a, y + up, z, b, y - down2, z, a, y - down, z);
-    [up, down] = [up2, down2];
+/** The part of a solid above (`side` 1) or below (-1) a level cut. The cut itself is left open. */
+function part(solid: BufferGeometry, y: number, side: 1 | -1) {
+  const sources = NAMES.map((name) => solid.getAttribute(name));
+  const out: number[][] = [[], [], []];
+  // Every corner as one row: position, normal, uv.
+  const corner = (i: number) => sources.flatMap((source, k) => Array.from({ length: SIZES[k] }, (_, c) => source.getComponent(i, c)));
+  const count = solid.index ? solid.index.count : sources[0].count;
+  for (let i = 0; i < count; i += 3) {
+    const triangle = [0, 1, 2].map((k) => corner(solid.index ? solid.index.getX(i + k) : i + k));
+    const kept: number[][] = [];
+    triangle.forEach((a, k) => {
+      const b = triangle[(k + 1) % 3];
+      const [da, db] = [(a[1] - y) * side, (b[1] - y) * side];
+      if (da >= 0) kept.push(a);
+      if (da >= 0 !== db >= 0) kept.push(a.map((value, c) => value + ((b[c] - value) * da) / (da - db)));
+    });
+    for (let k = 1; k < kept.length - 1; k++) {
+      for (const row of [kept[0], kept[k], kept[k + 1]]) {
+        out[0].push(...row.slice(0, 3));
+        out[1].push(...row.slice(3, 6));
+        out[2].push(...row.slice(6));
+      }
+    }
   }
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+  NAMES.forEach((name, k) => geometry.setAttribute(name, new Float32BufferAttribute(out[k], SIZES[k])));
   return geometry;
 }
 
+/** The two faces of the cut, seen from outside: the inside of the letter. */
+function inside(cuts: Stroke[], y: number, depth: number, side: 1 | -1) {
+  const position: number[] = [];
+  for (const { right, left } of cuts) {
+    const [a, b, c, d] = [[left, y, 0], [right, y, 0], [right, y, -depth], [left, y, -depth]];
+    position.push(...(side === -1 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]).flat());
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const CHIPS = 4;
+
 /**
- * What the card does to the letters: thrown flat and spinning, it goes through them half sunk into
- * their front and leaves one fine, straight cut in every stroke, and a few chips. Everything
- * depends on how far it is, so scrolling up heals the letters. `blade` = length of the card.
+ * What the card does to the letters: thrown flat and spinning, it goes straight through them. The
+ * upper part of each one jumps, slides after the card and comes to rest leaning back a little, so
+ * the red inside shows. Everything depends on how far the card is, so scrolling up heals the
+ * letters. `y` = height of the cut, `blade` = length of the card.
  */
-export function createPierce(letters: Letter[], y: number, z: number, blade: number, ink: Material) {
+export function createPierce(letters: Letter[], y: number, blade: number, depth: number, tall: number, ink: Material, scrap: Material, environment: Texture) {
   const group = new Group();
   const rand = random(19);
   const chip = new TetrahedronGeometry(blade * 0.05);
-  /** Only what the card has already passed is cut. */
-  const tip = { value: 0 };
-  const cut = (color: string) =>
-    new ShaderMaterial({
-      uniforms: { tip, color: { value: new Color(color).convertLinearToSRGB() } },
-      vertexShader: "varying float vX; void main() { vX = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
-      fragmentShader: "uniform float tip; uniform vec3 color; varying float vX; void main() { if ( vX < tip ) discard; gl_FragColor = vec4( color, 1.0 ); }",
-      side: 2,
-      toneMapped: false,
+  const core = new MeshStandardMaterial({ color: "#c4221e", emissive: "#c4221e", emissiveIntensity: 0.35, roughness: 0.6, envMap: environment, envMapIntensity: 0.7 });
+  const solids: BufferGeometry[] = [];
+  const passes = letters.map((letter) => {
+    const cut = y - letter.y;
+    const cuts = strokes(letter, cut);
+    const [upper, lower] = ([1, -1] as const).map((side) => {
+      const half = new Group();
+      const [outer, inner] = [part(letter.mesh.geometry, cut, side), inside(cuts, cut, depth, side)];
+      solids.push(outer, inner);
+      const shell = new Mesh(outer, ink);
+      const face = new Mesh(inner, core);
+      shell.castShadow = shell.receiveShadow = face.receiveShadow = true;
+      half.add(shell, face);
+      return half;
     });
-  // A pale lip where the surface gave way, and the dark of the cut inside it.
-  const [lip, core] = [cut("#8b857a"), cut("#050505")];
-  const scars: BufferGeometry[] = [];
-  const passes = letters.flatMap((letter) =>
-    strokes(letter, y - letter.y).map(({ right, left }) => {
-      const chips = Array.from({ length: CHIPS }, () => {
-        const mesh = new Mesh(chip, ink);
-        mesh.castShadow = true;
-        return { mesh, a: rand(), b: rand(), c: rand() };
-      });
-      for (const [half, depth, material] of [[0.03, 0.35, lip], [0.016, 0.6, core]] as const) {
-        const geometry = scar(letter.x + right, letter.x + left, y, z + depth, blade * half, blade * 0.5, rand);
-        scars.push(geometry);
-        group.add(new Mesh(geometry, material));
-      }
-      group.add(...chips.map(({ mesh }) => mesh));
-      return { chips, left: letter.x + left };
-    }),
-  );
+    // It leans about the lower back edge of the upper part.
+    const hinge = new Group().add(upper);
+    hinge.position.set(0, cut, -depth);
+    upper.position.set(0, -cut, depth);
+    const whole = new Group().add(hinge, lower);
+    const chips = cuts.flatMap(({ left }) => Array.from({ length: CHIPS }, (_, i) => {
+      const mesh = new Mesh(chip, i ? scrap : core);
+      mesh.castShadow = true;
+      return { mesh, left: letter.x + left, a: rand(), b: rand(), c: rand() };
+    }));
+    group.add(whole, ...chips.map(({ mesh }) => mesh));
+    return { letter, whole, hinge, cut, chips, right: letter.x + letter.width / 2, slide: 0.45 + 0.55 * rand(), sway: rand() - 0.5 };
+  });
   return {
     group,
-    /** `x` = leading edge of the card. */
+    /** `x` = leading edge of the card. Called after the letters have been put in their places. */
     update(x: number, active: boolean) {
       group.visible = active;
       if (!active) return;
-      tip.value = x;
-      const far = blade * 2.2;
-      for (const { chips, left } of passes) {
-        const q = (left - x) / far;
-        for (const { mesh, a, b, c } of chips) {
-          mesh.visible = q > 0 && q < 1;
+      const far = blade * 2.4;
+      for (const { letter, whole, hinge, cut, chips, right, slide, sway } of passes) {
+        // From the moment the card is in the letter, over two letters' widths.
+        const q = Math.min(1, (right - letter.width * 0.35 - x) / (tall * 0.95));
+        whole.visible = q > 0;
+        if (whole.visible) {
+          letter.mesh.visible = false;
+          whole.position.copy(letter.mesh.position);
+          whole.rotation.copy(letter.mesh.rotation);
+          // Up at once, then down again with a last, small bounce.
+          const jump = Math.sin(Math.PI * Math.min(1, q * 1.7)) ** 2 + 0.22 * Math.sin(Math.PI * Math.min(1, Math.max(0, q * 2.4 - 1.4))) ** 2;
+          const rest = ramp(q, 0, 0.75);
+          hinge.position.set(-tall * 0.034 * slide * rest, cut + tall * 0.035 * jump, -depth);
+          hinge.rotation.set(-0.085 * rest - 0.15 * jump * slide, 0.05 * sway * rest, 0.07 * sway * jump);
+        }
+        for (const { mesh, left, a, b, c } of chips) {
+          const p = (left - x) / far;
+          mesh.visible = p > 0 && p < 1;
           if (!mesh.visible) continue;
-          mesh.position.set(left - q * far * (0.2 + 0.5 * a), y + far * ((b - 0.5) * 0.5 * q + 0.12 * q - 0.5 * q * q), z + far * ((c - 0.2) * 0.5 * q));
-          mesh.rotation.set(q * 9 * a, q * 8 * b, q * 7 * c);
-          mesh.scale.setScalar((0.5 + 0.9 * c) * (1 - q * q));
+          mesh.position.set(left - p * far * (0.2 + 0.6 * a), y + far * ((b - 0.4) * 0.7 * p + 0.12 * p - 0.6 * p * p), far * (0.1 + (c - 0.1) * 0.6 * p));
+          mesh.rotation.set(p * 9 * a, p * 8 * b, p * 7 * c);
+          mesh.scale.setScalar((0.5 + 0.9 * c) * (1 - p * p));
         }
       }
     },
     dispose() {
-      [chip, lip, core, ...scars].forEach((item) => item.dispose());
+      [chip, core, ...solids].forEach((item) => item.dispose());
     },
   };
 }

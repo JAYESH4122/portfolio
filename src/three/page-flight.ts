@@ -1,18 +1,17 @@
-import {
-  CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, type BufferGeometry, type Material, type Texture,
-} from "three";
+import { CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, type BufferGeometry, type Material, type Texture } from "three";
 import type { PagePath } from "@/story/page-path";
-import { createSmoke } from "./air";
+import { CARD, createTrail, LEAN } from "./card";
 import { random, ramp } from "./motion";
 import { createKeyLight, KEY } from "./studio";
 
-/** How far the card leans back from the paper while it scores it. hero-view.ts has the same angle. */
-const TILT = 1;
-const STEPS = 36;
+/** Over this many pixels it lets go of the page and spins down onto the full stop. */
+const LANDING = 250;
 
-/** The card beside the text: it follows the page path a little above the paper, turning over as it goes, with its shadow. `tall` = its height in its own units. */
-export function createPageFlight(body: { geometry: BufferGeometry; material: Material | Material[] }, tall: number, environment: Texture) {
-  const brassy = false;
+/**
+ * The card beside the text. While it draws a line it stands on one long edge, on the paper; in
+ * between it jumps and turns over, with its shadow. page-path.ts says where.
+ */
+export function createPageFlight(body: { geometry: BufferGeometry; material: Material | Material[] }, environment: Texture) {
   const scene = new Scene();
   scene.environment = environment;
   const light = createKeyLight(600, 170);
@@ -20,22 +19,10 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   light.shadow.radius = 5;
   const paper = new Mesh(new PlaneGeometry(6000, 6000), new ShadowMaterial({ color: "#111111", opacity: 0.2 }));
   paper.receiveShadow = true;
-
   const mesh = new Mesh(body.geometry, body.material);
-  body.geometry.computeBoundingBox();
-  /** Half the width of the card, in its own units. */
-  const half = body.geometry.boundingBox!.max.x;
   mesh.castShadow = true;
   const flyer = new Group().add(mesh);
-  const red = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: "#c4221e", toneMapped: false }));
-
-  // A ribbon of smoke that bends with the path.
-  const smoke = createSmoke(1);
-  smoke.mesh.geometry.dispose();
-  const ribbon = new PlaneGeometry(1, 1, STEPS, 1);
-  smoke.mesh.geometry = ribbon;
-  smoke.mesh.frustumCulled = false;
-  smoke.mesh.material.side = 2;
+  const trail = createTrail(body);
 
   // The little rounds of paper the holes leave behind.
   const rand = random(7);
@@ -44,58 +31,43 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   const chips: Mesh[] = [];
   const spread: [number, number, number][] = [];
   const scraps = new Group();
-  scene.add(light, light.target, paper, flyer, red, smoke.mesh, scraps);
-
+  scene.add(light, light.target, paper, flyer, trail.group, scraps);
 
   return {
     scene,
-    /** `toScreen` turns page positions into scene positions, `length` is the card's length in pixels. */
-    update(path: PagePath, distance: number, length: number, toScreen: (x: number, y: number) => [number, number], cameraDistance: number) {
+    /** `toScreen` turns page positions into scene positions, `length` is the card's size in pixels, `speed` how far it comes in a second. */
+    update(path: PagePath, distance: number, speed: number, length: number, toScreen: (x: number, y: number) => [number, number], cameraDistance: number) {
       const { route } = path;
+      const unit = length / 3.1;
       const lifted = (x: number, y: number, z: number): [number, number, number] => {
         const [sx, sy] = toScreen(x, y);
         const k = (cameraDistance - z) / cameraDistance;
         return [sx * k, sy * k, z];
       };
-      const land = ramp(distance, route.length - 130, route.length - 4);
-      const [x, y] = route.at(distance);
-      const [ax, ay] = route.at(distance - length * 0.35);
-      const [bx, by] = route.at(distance + length * 0.35);
-      const heading = distance < 1 ? -Math.PI / 2 : Math.atan2(ay - by, bx - ax);
-      // Its lower edge just touches the paper.
-      const z = MathUtils.lerp(half * Math.sin(TILT) * (length / 3.1) + 1.5, 4, land);
-      flyer.position.set(...lifted(x, y, z));
-      // It turns over along its way, and comes to rest face up, the size of the full stop it lands on.
-      // On one long edge, leaning so its face shows, the edge on the paper. It lands flat and upright.
-      mesh.rotation.set(TILT * (1 - land), 0, -Math.PI / 2);
-      flyer.rotation.set(0, 0, heading * (1 - land) + (Math.PI / 2) * land);
-      const small = (path.dot.height * 3.1) / (length * tall);
-      flyer.scale.setScalar((length / 3.1) * MathUtils.lerp(1, small, land));
+      const put = (d: number, outer: Group, inner: Mesh) => {
+        const land = ramp(d, route.length - LANDING, route.length - 4);
+        const [x, y] = route.at(d);
+        const [ax, ay] = route.at(d - length * 0.35);
+        const [bx, by] = route.at(d + length * 0.35);
+        const heading = d < 1 ? -Math.PI / 2 : Math.atan2(ay - by, bx - ax);
+        const { roll, lift } = path.turned(d);
+        // Its lower edge just touches the paper, unless it jumps.
+        const down = (CARD.wide / 2) * Math.sin(LEAN) * unit + 1.5;
+        const z = MathUtils.lerp(down, 4, land) + length * (0.75 * lift + 0.9 * Math.sin(Math.PI * land));
+        outer.position.set(...lifted(x, y, z));
+        // It comes to rest face up, the size of the full stop it lands on.
+        inner.rotation.set(LEAN * (1 - land) + roll, 0, -Math.PI / 2);
+        outer.rotation.set(0, 0, heading * (1 - land) + (Math.PI / 2 - 4 * Math.PI) * land);
+        const [wide, tall] = [path.dot.width / (unit * CARD.wide), path.dot.height / (unit * CARD.tall)];
+        const small = ramp(land, 0.35, 1);
+        outer.scale.setScalar(unit);
+        inner.scale.set(MathUtils.lerp(1, wide, small), MathUtils.lerp(1, tall, small), 1);
+      };
+      put(distance, flyer, mesh);
       const done = distance >= route.length - 0.5;
       flyer.visible = !done;
-      const blush = ramp(land, 0.72, 0.98);
-      red.visible = brassy && blush > 0 && !done;
-      red.position.set(...lifted(x, y, z + path.dot.height * 2.2));
-      red.scale.set(Math.max(path.dot.width * blush, 0.001), Math.max(path.dot.height * blush, 0.001), 1);
-
-      const reach = Math.min(distance, length * 2.9);
-      smoke.mesh.visible = brassy && reach > 4 && land < 1;
-      if (smoke.mesh.visible) {
-        const position = ribbon.getAttribute("position");
-        for (let i = 0; i <= STEPS; i++) {
-          const d = distance - length * 0.46 - reach * (1 - i / STEPS);
-          const [px, py] = route.at(d);
-          const [qx, qy] = route.at(d + 6);
-          const [ox, oy] = route.at(d - 6);
-          const size = Math.hypot(qx - ox, qy - oy) || 1;
-          const [nx, ny] = [(-(qy - oy) / size) * length * 0.42, ((qx - ox) / size) * length * 0.42];
-          position.setXYZ(i, ...lifted(px + nx, py + ny, z - 3));
-          position.setXYZ(i + STEPS + 1, ...lifted(px - nx, py - ny, z - 3));
-        }
-        position.needsUpdate = true;
-        smoke.uniforms.opacity.value = 0.85 * Math.min(1, reach / (length * 1.5)) * (1 - land);
-        smoke.uniforms.time.value = distance / 160;
-      }
+      const gap = MathUtils.clamp(speed * 0.02, -0.34 * length, 0.34 * length);
+      trail.update(done ? 0 : Math.abs(gap) / (0.2 * length), (i, copy, inner) => put(MathUtils.clamp(distance - i * gap, 0, route.length), copy, inner));
 
       while (chips.length < path.holes.length) {
         const part = new Mesh(chip, chipPaint);
@@ -115,14 +87,14 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
         const [ux, uy] = [(ex - hx) / 10, (ey - hy) / 10];
         part.position.set(...lifted(hx + ux * q * (70 + 60 * a), hy + uy * q * 60 - q * (30 + 40 * b) + q * q * 190, 8 + 50 * q * c));
         part.rotation.set(q * 9 * (a + 0.4), q * 7 * (b + 0.4), 0);
-        part.scale.setScalar(length * 0.085 * (1 - ramp(q, 0.7, 1)) + 0.001);
+        part.scale.setScalar(length * 0.065 * (1 - ramp(q, 0.7, 1)) + 0.001);
       });
 
       light.target.position.set(flyer.position.x, flyer.position.y, 0);
       light.position.copy(KEY).multiplyScalar(600).add(light.target.position);
     },
     dispose() {
-      [paper.geometry, paper.material, ribbon, smoke.mesh.material, red.geometry, red.material, chip, chipPaint, light].forEach((item) => item.dispose());
+      [paper.geometry, paper.material, trail, chip, chipPaint, light].forEach((item) => item.dispose());
     },
   };
 }

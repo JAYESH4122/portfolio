@@ -169,6 +169,8 @@ body:has(.hero-track) > .header { display: none; }
   --box: clamp(170px, 100svh - 340px, 460px);
   --below: 11svh;
   --still: calc(1.07 * var(--box));
+  /* Wide screens: how far the copy and the photo stay away from the sides. */
+  --side: clamp(40px, 27.8vw - 170px, 19vw);
   position: sticky;
   top: 0;
   height: 100svh;
@@ -200,7 +202,8 @@ body:has(.hero-track) > .header { display: none; }
   out of nowhere. hero-view.ts opens a round hole in it, from his fingers outwards.
 */
 .plain { position: absolute; z-index: 1; inset: 0; background: #ffffff; color: #1f2328; letter-spacing: 0; }
-.plain-copy { position: absolute; top: 0; left: 20px; right: 20px; padding-top: 40px; }
+/* Phones: everything in one centred column, the copy in the middle of the room above the photo. */
+.plain-copy { position: absolute; inset: 0 20px calc(var(--below) + var(--box)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .plain-hello { color: #57606a; font-size: 15px; }
 .plain h1 { margin-top: 2px; font: 700 34px/1.15 var(--sans); letter-spacing: -0.02em; text-transform: none; }
 .plain-role { margin-top: 6px; font-size: 17px; font-weight: 500; }
@@ -230,7 +233,7 @@ body:has(.hero-track) > .header { display: none; }
 .hero[data-scene="ready"] .portrait img { opacity: 0; }
 
 /* A thread with a dot on it, running down. */
-.scroll-cue { --dot: #1f2328; position: absolute; z-index: 6; bottom: 14px; left: 20px; display: flex; align-items: flex-end; gap: 12px; min-height: 44px; color: #57606a; }
+.scroll-cue { --dot: #1f2328; position: absolute; z-index: 6; bottom: 14px; left: 50%; display: flex; align-items: flex-end; gap: 12px; min-height: 44px; color: #57606a; translate: -50% 0; }
 .scroll-cue .label { font-size: 11px; line-height: 1; letter-spacing: 0.08em; }
 .scroll-line { position: relative; width: 7px; height: 36px; }
 .scroll-line::before { content: ""; position: absolute; inset: 0 auto 0 3px; width: 1px; background: currentColor; opacity: 0.45; transition: opacity 0.25s; }
@@ -365,21 +368,21 @@ body:has(.hero-track) > .header { display: none; }
   .logo { font-size: calc(17 * var(--h)); }
 
   .hero-track { --pinned: 1.522; }
-  .hero { --photo: min(88.6svh, 56vw); --field: 60vw; --box: min(60svh, 34vw); --below: 15svh; }
+  .hero { --photo: min(88.6svh, 56vw); --field: 60vw; --box: min(60svh, 34vw); --below: 18svh; }
   .hero-field { inset: 0 0 0 var(--field); }
   .portrait-stage { bottom: 0; left: auto; right: calc((40vw - 0.6676 * var(--photo)) / 2); }
   .hero-copy { top: 50%; left: var(--gutter); translate: 0 calc(-50% - 3svh); }
   .hero .title { --title-stretch: 1.6; font-size: min(11.5vw, 21svh); }
   .role { margin-top: 22px; font-size: clamp(16px, 1.32vw, 24px); }
 
-  .plain-copy { top: 50%; left: max(40px, 7vw); right: auto; width: min(34rem, 44vw); padding: 0; translate: 0 calc(-50% - 2svh); }
+  .plain-copy { inset: 0 auto 0 var(--side); display: block; height: fit-content; margin-block: auto; text-align: left; }
   .plain-hello { font-size: 17px; }
   .plain h1 { font-size: clamp(40px, 4.4vw, 60px); }
   .plain-role { margin-top: 10px; font-size: 20px; }
   .plain-actions { margin-top: 26px; }
-  .plain-photo { left: auto; right: max(40px, 9vw); translate: none; }
-  .portrait { left: auto; right: calc(max(40px, 9vw) + 0.4 * var(--box) - 0.3338 * var(--still)); }
-  .scroll-cue { bottom: 3svh; left: max(40px, 7vw); }
+  .plain-photo { left: auto; right: var(--side); translate: none; }
+  .portrait { left: auto; right: calc(var(--side) + 0.4 * var(--box) - 0.3338 * var(--still)); }
+  .scroll-cue { bottom: 3svh; left: var(--side); translate: none; }
 
   /* One screen: the manifesto on the left, what it is made with on the right. */
   .about { display: grid; grid-template-columns: calc(322 * var(--u)) 1fr; padding-block: calc(30 * var(--u)) calc(34 * var(--u)); }
