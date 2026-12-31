@@ -6,7 +6,8 @@ import { createSmoke } from "./air";
 import { random, ramp } from "./motion";
 import { createKeyLight, KEY } from "./studio";
 
-const HEIGHT = 34;
+/** How far the card leans back from the paper while it scores it. hero-view.ts has the same angle. */
+const TILT = 1;
 const STEPS = 36;
 
 /** The card beside the text: it follows the page path a little above the paper, turning over as it goes, with its shadow. `tall` = its height in its own units. */
@@ -21,6 +22,9 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   paper.receiveShadow = true;
 
   const mesh = new Mesh(body.geometry, body.material);
+  body.geometry.computeBoundingBox();
+  /** Half the width of the card, in its own units. */
+  const half = body.geometry.boundingBox!.max.x;
   mesh.castShadow = true;
   const flyer = new Group().add(mesh);
   const red = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: "#c4221e", toneMapped: false }));
@@ -58,11 +62,13 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
       const [ax, ay] = route.at(distance - length * 0.35);
       const [bx, by] = route.at(distance + length * 0.35);
       const heading = distance < 1 ? -Math.PI / 2 : Math.atan2(ay - by, bx - ax);
-      const z = MathUtils.lerp(HEIGHT, 4, land);
+      // Its lower edge just touches the paper.
+      const z = MathUtils.lerp(half * Math.sin(TILT) * (length / 3.1) + 1.5, 4, land);
       flyer.position.set(...lifted(x, y, z));
       // It turns over along its way, and comes to rest face up, the size of the full stop it lands on.
-      mesh.rotation.set((distance / 84) * (1 - land), 0, 0);
-      flyer.rotation.set(0, 0, heading * (1 - land) - (Math.PI / 2) * land);
+      // On one long edge, leaning so its face shows, the edge on the paper. It lands flat and upright.
+      mesh.rotation.set(TILT * (1 - land), 0, -Math.PI / 2);
+      flyer.rotation.set(0, 0, heading * (1 - land) + (Math.PI / 2) * land);
       const small = (path.dot.height * 3.1) / (length * tall);
       flyer.scale.setScalar((length / 3.1) * MathUtils.lerp(1, small, land));
       const done = distance >= route.length - 0.5;

@@ -1,5 +1,5 @@
 import {
-  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ReplaceStencilOp, Shape, SRGBColorSpace, TextureLoader, Scene, ShadowMaterial, Vector3, type Material, type WebGLRenderer,
+  AlwaysStencilFunc, CircleGeometry, DirectionalLight, EqualStencilFunc, ExtrudeGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, ReplaceStencilOp, Shape, SRGBColorSpace, TextureLoader, Scene, Euler, ShadowMaterial, Vector3, type Material, type WebGLRenderer,
 } from "three";
 import { moveAnchors } from "@/story/anchors";
 import { TIME, type createHeroStory } from "@/story/hero-story";
@@ -20,6 +20,7 @@ import { createCamera } from "./camera";
 import { createField } from "./field";
 import { loadFrames, PHOTO } from "./frames";
 import { createPerson, PERSON } from "./person";
+import { createPierce } from "./pierce";
 import { createRedDot } from "./red-dot";
 import { createRipple } from "./ripple";
 import { createPose } from "./timing";
@@ -48,20 +49,25 @@ const PREPARE = [0.3, 0.45, 0.6, 0.8, 0.98, TIME.go, TIME.go + 0.05, 1.35, TIME.
 /** How long a letter takes to become solid once the ripple has reached it. */
 const POP = 0.06;
 /** The card the full stop goes on as: width, height and thickness, in units of the flyer. */
-const CARD = { wide: 1.6, tall: 2.4, thick: 0.07 };
-/** How it leans while it tumbles along the name. */
-const LEAN = { x: 0.22, z: 0.1 };
+const CARD = { wide: 1.42, tall: 2.4, thick: 0.022 };
+/**
+ * Thrown like a playing card: it lies almost flat, its long side along the way, and spins about
+ * its own middle. `tilt` = how far its face leans towards the camera, so the picture can be seen.
+ */
+const THROWN = { tilt: 0.55, spin: 1.5 };
+/** On the page it stands on one long edge and scores the paper. page-flight.ts has the same angle. */
+const SCORING = new Quaternion().setFromEuler(new Euler(0, 0, -Math.PI / 2)).multiply(new Quaternion().setFromEuler(new Euler(1, 0, -Math.PI / 2)));
 
 /** A card with round corners, lying in the page and centred. */
 function cardGeometry() {
-  const [w, h, r] = [CARD.wide / 2, CARD.tall / 2, 0.16];
+  const [w, h, r] = [CARD.wide / 2, CARD.tall / 2, 0.035];
   const shape = new Shape();
   shape.moveTo(-w + r, -h);
   shape.lineTo(w - r, -h).absarc(w - r, -h + r, r, -Math.PI / 2, 0, false);
   shape.lineTo(w, h - r).absarc(w - r, h - r, r, 0, Math.PI / 2, false);
   shape.lineTo(-w + r, h).absarc(-w + r, h - r, r, Math.PI / 2, Math.PI, false);
   shape.lineTo(-w, -h + r).absarc(-w + r, -h + r, r, Math.PI, 1.5 * Math.PI, false);
-  const geometry = new ExtrudeGeometry(shape, { depth: CARD.thick, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -CARD.thick / 2);
+  const geometry = new ExtrudeGeometry(shape, { depth: CARD.thick, bevelEnabled: false, curveSegments: 3 }).translate(0, 0, -CARD.thick / 2);
   // The picture covers each face once, from edge to edge.
   const [position, uv] = [geometry.getAttribute("position"), geometry.getAttribute("uv")];
   for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / CARD.wide + 0.5, position.getY(i) / CARD.tall + 0.5);
@@ -213,10 +219,10 @@ export async function createHeroView(
       wall + 0.5, distance, phone,
     );
 
-    // --- The card's line: along the name, high in the letters and just in front of them.
+    // --- The card's line: along the name, high in the letters, half sunk into their front.
     const mm = (tall / 205) * (phone ? 1.24 : 1.12);
     const calibre = 25 * mm;
-    const line = { y: words.bottom + 0.7 * tall, z: 1.05 * calibre };
+    const line = { y: words.bottom + 0.7 * tall, z: 0 };
     const first = letters[0];
     const hit = first.x + first.width / 2;
     const fire = words.right + tall * (phone ? 0.24 : 0.34);
@@ -230,8 +236,9 @@ export async function createHeroView(
     });
     const pieceInk = ink.clone(0.75, 0.95);
     pieceInk.solid = 1;
+    const pierce = createPierce(letters.filter((_, i) => i > 0 && i !== FULL_STOP), line.y, line.z, CARD.tall * calibre, pieceInk.material);
     const broken = createBreak(first, depth, pieceInk.material, line.y, phone ? 34 : 46);
-    const group = new Group().add(...letters.map(({ mesh }) => mesh), role, broken.group);
+    const group = new Group().add(...letters.map(({ mesh }) => mesh), role, pierce.group, broken.group);
     scene.add(group);
 
     /** Where the card waits before it sets off. */
@@ -272,7 +279,7 @@ export async function createHeroView(
     const edge = Math.max(...lines.map((element) => { range2.selectNodeContents(element); return range2.getBoundingClientRect().right; }));
     const last = about.lastElementChild!.getBoundingClientRect();
     return {
-      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, pieceInk, fingers, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, broken, start, range, answers, headline, reach,
+      phone, width, height, box, distance, unit, depth, tall, ink, dotInk, pieceInk, fingers, letters, role, rest, turned, wall, mm, line, calibre, bullet, path, pierce, broken, start, range, answers, headline, reach,
       stop, heroHeight: box.height,
       /** Where the card passes the finished headline, in document pixels. */
       beside: [phone ? width - 26 : Math.min(edge + 0.03 * width, width - 40), (about.getBoundingClientRect().top + last.bottom) / 2 + contentScroll()] as [number, number],
@@ -283,6 +290,7 @@ export async function createHeroView(
         role.geometry.dispose();
         role.material.map?.dispose();
         role.material.dispose();
+        pierce.dispose();
         broken.dispose();
         headline.dispose();
         [ink, dotInk, pieceInk].forEach(({ material }) => material.dispose());
@@ -380,12 +388,14 @@ export async function createHeroView(
     const u = 1 - e;
     dot.mesh.position.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * e).addScaledVector(c, 3 * u * e * e).addScaledVector(d, e * e * e);
     const shrink = ramp(p, 0.03, 0.4);
-    const turn = 2 * Math.PI * ramp(p, 0.22, 1);
+    const turn = 2 * Math.PI * ramp(p, 0.22, 0.8);
     const card = turn >= Math.PI / 2;
     dot.mesh.visible = !card;
     flyer.visible = card;
     flyer.position.copy(dot.mesh.position);
-    flyer.rotation.set(LEAN.x * e, turn, LEAN.z * e);
+    // It ends the turn lying the way it will be thrown.
+    const lie = ramp(p, 0.55, 1);
+    flyer.rotation.set(-(Math.PI / 2 - THROWN.tilt) * lie, turn, (Math.PI / 2) * lie);
     dot.mesh.scale.set(lerp(stop.width, CARD.wide * calibre, shrink), lerp(stop.height, CARD.tall * calibre, shrink), lerp(depth, CARD.thick * calibre, shrink));
     dot.mesh.rotation.copy(flyer.rotation);
     // It arrives as the plain red that goes on from here.
@@ -454,7 +464,7 @@ export async function createHeroView(
         drawFlight();
         return;
       }
-      const { letters, line, tall, calibre, broken, headline, width, height, distance, rest, turned, bullet } = set;
+      const { letters, line, tall, calibre, pierce, broken, headline, width, height, distance, rest, turned, bullet } = set;
 
       // One jolt per pass, forwards only, and never when a link jumps straight past it.
       sinceHit = before < TIME.hit && t >= TIME.hit && t - before < 0.25 ? 0 : sinceHit + delta;
@@ -528,9 +538,10 @@ export async function createHeroView(
         // Out past its thickness and back: the moment the page stops being flat.
         const q = clamp((wave - set.answers[i]) / POP, 0, 1) - 1;
         const thick = 1 + 2.70158 * q * q * q + 1.70158 * q * q;
-        const pressed = rolling ? Math.exp(-(((flight - letter.x) / (0.34 * tall)) ** 2)) : 0;
-        letter.mesh.position.set(letter.x, letter.y, answer * 0.03 * tall - pressed * 0.55 * set.depth);
-        letter.mesh.rotation.set(answer * 0.05 - pressed * 0.1, answer * 0.075, 0);
+        // A shiver as the card goes through.
+        const near = rolling ? Math.exp(-(((flight - letter.x) / (0.3 * tall)) ** 2)) * Math.sin(t * 210 + i) : 0;
+        letter.mesh.position.set(letter.x, letter.y, answer * 0.03 * tall);
+        letter.mesh.rotation.set(answer * 0.05 + near * 0.008, answer * 0.075 + near * 0.014, near * 0.006);
         letter.mesh.scale.z = Math.max(i === FULL_STOP ? settled : thick, 0.0001);
         letter.mesh.visible = act === "3d";
       });
@@ -538,7 +549,8 @@ export async function createHeroView(
       set.role.material.opacity = 1 - ramp(wave, TIME.field[0] - 0.02, TIME.field[0] + 0.08);
       set.role.visible = act === "3d" && set.role.material.opacity > 0;
 
-      // --- The full stop: out of the name, then along it as a card, and down with the pieces.
+      // --- The full stop: out of the name, then through it as a thrown card, and down with the pieces.
+      pierce.update(flight - (CARD.tall / 2) * calibre, t > TIME.go);
       moveDot(t);
       if (t < TIME.dot[0] || t >= TIME.page) flyer.visible = false;
       point.set(flight, line.y, line.z);
@@ -555,7 +567,9 @@ export async function createHeroView(
       if (t >= TIME.go) {
         flyer.visible = t < TIME.page;
         flyer.position.copy(point);
-        flyer.rotation.set(LEAN.x * (1 - drop), ((flight - set.start.x) / (2.4 * calibre)) * (1 - drop), lerp(LEAN.z, -Math.PI / 2, drop));
+        flyer.rotation.set(-(Math.PI / 2 - THROWN.tilt), 0, Math.PI / 2 + (set.start.x - flight) / (THROWN.spin * calibre));
+        // Out of the name it rights itself onto its edge, as it goes on down the page.
+        flyer.quaternion.slerp(SCORING, drop);
       }
       // (It tumbles along the name, and lies flat in the page by the time it goes on down.)
 
