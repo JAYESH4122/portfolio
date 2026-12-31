@@ -90,7 +90,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const [track] = all(".rip-track");
   const [press] = all(".work-stamp .stamp");
   const [landing] = all(".landing");
-  const [calling] = all(".calling-card");
+  const [calling] = all(".calling");
 
   const written = new Map<Element, Record<string, string>>();
   const write = (element: HTMLElement, name: string, value: number) => {
@@ -103,7 +103,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const clear = () => {
     written.forEach((names, element) => Object.keys(names).forEach((name) => (element as HTMLElement).style.removeProperty(name)));
     written.clear();
-    delete landing.dataset.away;
+    delete landing.dataset.card;
     // The sheet over the projects follows the scroll position by itself again.
     delete track.dataset.tip;
   };
@@ -216,6 +216,9 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     marks[i].scroll = Math.min(marks[i].scroll, limit);
     limit = marks[i].scroll - 1;
   }
+  /** Scroll position from which the card, once it has landed, turns over. Going back up, it has that far to turn back. */
+  const touchdown = marks[marks.length - 1].scroll;
+  const turning = touchdown + Math.min(70, (furthest - touchdown) / 2);
   const flight = curve(marks.map(({ scroll, distance }) => [scroll, distance]));
 
   // --- Where it jumps and turns over, in half turns. Over paper its red side is up, over the red sheet the black one.
@@ -287,11 +290,11 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
       }
       write(press, "--press", settle(nose, pressed - 40, pressed + 50));
       const landed = distance >= route.length - 0.5;
-      // The calling card takes the place of the flying one.
-      if (landed === "away" in landing.dataset) {
-        if (landed) delete landing.dataset.away;
-        else landing.dataset.away = "";
-      }
+      // The calling card takes the place of the flying one, and turns over.
+      const card = !landed ? "away" : scroll < turning ? "back" : undefined;
+      if (card === landing.dataset.card) return;
+      if (card) landing.dataset.card = card;
+      else delete landing.dataset.card;
     },
     clear,
   };

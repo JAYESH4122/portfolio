@@ -133,7 +133,7 @@ export async function createHeroView(
   [flyer, trail.group].forEach((group) => group.traverse((part) => part.layers.enable(LOOSE)));
   [key, fill].forEach((light) => light.layers.enable(LOOSE));
   scene.add(key, key.target, fill, paper, field.mesh, person.mesh, flyer, trail.group, dot.mesh, hole);
-  const flightScene = createPageFlight(body, neutral);
+  const flightScene = createPageFlight(body, neutral, skin.tall);
   const logos = createLogos(neutral, brass.casing.roughnessMap!);
   await logos.build(document.querySelectorAll<SVGElement>(".skill-logo"));
 

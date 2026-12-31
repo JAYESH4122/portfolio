@@ -13,7 +13,7 @@ const REACH = 170;
  * The card beside the text. While it draws a line it stands on one long edge, on the paper; in
  * between it jumps and turns over, with its shadow. page-path.ts says where.
  */
-export function createPageFlight(body: { geometry: BufferGeometry; material: Material | Material[] }, environment: Texture) {
+export function createPageFlight(body: { geometry: BufferGeometry; material: Material | Material[] }, environment: Texture, tall: { value: number }) {
   const scene = new Scene();
   scene.environment = environment;
   const light = createKeyLight(600, REACH);
@@ -25,6 +25,13 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   mesh.castShadow = true;
   const flyer = new Group().add(mesh);
   const trail = createTrail(body);
+
+  // Its red side is drawn at the shape it has at that moment.
+  [mesh, ...trail.meshes].forEach((part) => {
+    const whole = tall.value;
+    part.onBeforeRender = () => void (tall.value = (CARD.tall * part.scale.y) / (CARD.wide * part.scale.x));
+    part.onAfterRender = () => void (tall.value = whole);
+  });
 
   // The little rounds of paper the holes leave behind.
   const rand = random(7);

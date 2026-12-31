@@ -1,4 +1,4 @@
-import { CanvasTexture, ExtrudeGeometry, Group, Mesh, MeshPhysicalMaterial, NoColorSpace, Shape, SRGBColorSpace, type BufferGeometry, type Material, type Texture } from "three";
+import { CanvasTexture, ExtrudeGeometry, Group, Mesh, MeshPhysicalMaterial, NoColorSpace, Shape, ShaderChunk, SRGBColorSpace, type BufferGeometry, type Material, type Texture } from "three";
 import { CARD_H as H, CARD_W as W, WAVE } from "./card-wave";
 import { glyphShapes } from "./letters";
 
@@ -122,6 +122,34 @@ function blackSide(paint: Paint, ground: string, line: string, accent: string) {
   paint.stroke();
 }
 
+/**
+ * The red side can get shorter without its drawing being squashed: the ends of the frame come
+ * closer and the wave is cut off, as if it had been drawn at that size. `tall`: height over width.
+ */
+function croppable(material: Material, tall: { value: number }) {
+  const [edge, whole] = [(40 / W).toFixed(5), (H / W).toFixed(5)];
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.tall = tall;
+    const sample = (chunk: string, map: string, uv: string) => ShaderChunk[chunk as "map_fragment"].replace(`texture2D( ${map}, ${uv} )`, `cropped( ${map}, ${uv} )`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "void main() {",
+        `uniform float tall;
+        vec4 cropped( sampler2D drawing, vec2 at ) {
+          float y = at.y * tall;
+          float shown = y < ${edge} ? y : y > tall - ${edge} ? y + ${whole} - tall : y + ( ${whole} - tall ) * 0.5;
+          vec2 size = vec2( 1.0, tall / ${whole} );
+          return textureGrad( drawing, vec2( at.x, shown / ${whole} ), dFdx( at ) * size, dFdy( at ) * size );
+        }
+        void main() {`,
+      )
+      .replace("#include <map_fragment>", sample("map_fragment", "map", "vMapUv"))
+      .replace("#include <roughnessmap_fragment>", sample("roughnessmap_fragment", "roughnessMap", "vRoughnessMapUv"))
+      .replace("#include <metalnessmap_fragment>", sample("metalnessmap_fragment", "metalnessMap", "vMetalnessMapUv"));
+  };
+  material.customProgramCacheKey = () => "croppable";
+}
+
 /** Lacquer and foil: what is drawn on the card catches the light, its ground stays deep. */
 export function createCardSkin(environment: Texture, anisotropy: number) {
   const textures: Texture[] = [];
@@ -146,7 +174,10 @@ export function createCardSkin(environment: Texture, anisotropy: number) {
     side(draw((paint) => blackSide(paint, INK, PAPER, RED), true), draw((paint) => blackSide(paint, matt, foil, matt), false), 0.6),
     new MeshPhysicalMaterial({ color: PAPER, roughness: 0.6, metalness: 0, envMap: environment, envMapIntensity: 0.6 }),
   ];
-  return { materials, dispose: () => [...textures, ...materials].forEach((item) => item.dispose()) };
+  /** Height over width of the red side's drawing. Whoever changes it for one picture puts it back. */
+  const tall = { value: H / W };
+  croppable(materials[0], tall);
+  return { materials, tall, dispose: () => [...textures, ...materials].forEach((item) => item.dispose()) };
 }
 
 /** How strong the pictures are that a fast card leaves behind it, nearest first. */
@@ -158,6 +189,9 @@ export function createTrail(body: { geometry: BufferGeometry; material: Material
   const copies = STRENGTH.map((strength, i) => {
     const materials = [body.material].flat().map((original) => {
       const material = original.clone();
+      // clone() leaves these behind.
+      material.onBeforeCompile = original.onBeforeCompile;
+      material.customProgramCacheKey = original.customProgramCacheKey;
       material.transparent = true;
       material.opacity = strength;
       material.depthWrite = false;
@@ -171,6 +205,7 @@ export function createTrail(body: { geometry: BufferGeometry; material: Material
   });
   return {
     group,
+    meshes: copies.map(({ mesh }) => mesh),
     /** `speed`: 0 = the copies are gone, 1 = as clear as they get. */
     update(speed: number, pose: (index: number, copy: Group, mesh: Mesh) => void) {
       group.visible = speed > 0.02;
