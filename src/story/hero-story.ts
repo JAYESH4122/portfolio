@@ -10,42 +10,34 @@ export const TIME = {
   wind: 0.345,
   /** From here on the snap plays by itself, at its natural speed. */
   snap: 0.39,
-  /** The letters gain thickness while he turns. */
-  solid: [0.03, 0.2],
+  /** Until here the page is flat. The ripple of the snap makes the letters solid, one after the other. */
+  solid: [0.39, 0.55],
   /** The ripple runs over the name. */
   ripple: [0.39, 0.55],
   /** The red field draws itself together into the full stop. */
   field: [0.4, 0.64],
-  /** The camera leaves him. From `gone` on he is not drawn at all, and only from there on the pistol may be. */
+  /** The camera leaves him. From `gone` on he is not drawn at all. */
   leave: [0.5, 0.68],
   gone: 0.684,
-  /** Room for the pistol next to the name (on a phone: below it). */
-  room: [0.684, 0.8],
-  /** The pieces: from the first that leaves its letter to the last that locks. `piece` = how long one is on its way. */
-  build: [0.69, 1.12],
-  piece: 0.19,
-  /** To the open chamber; the dot leaves the name and drops in; the slide closes. */
-  load: [1.13, 1.22],
-  dot: [1.16, 1.27],
-  /** Without a pistol the dot takes its time. */
-  dotAlone: [0.75, 1.2],
-  close: [1.275, 1.32],
-  aim: [1.26, 1.35],
-  laser: [1.32, 1.36],
-  shot: 1.46,
-  /** The bullet reaches the first J. */
-  hit: 1.9,
-  pin: 2,
+  /** The camera comes round to the end of the name. */
+  aim: [0.7, 0.98],
+  /** The full stop leaves the name, turns into a ball and waits beside the last letter. */
+  dot: [0.72, 1],
+  /** It sets off along the name; every letter gives way under it. */
+  go: 1.06,
+  /** It reaches the first J. */
+  hit: 1.5,
+  pin: 1.6,
   /** The pieces turn into the headline of About. */
-  land: [2.1, 2.66],
-  /** From here on the bullet follows the page itself. */
-  page: 2.6,
-  end: 3.25,
+  land: [1.7, 2.26],
+  /** From here on the ball follows the page itself. */
+  page: 2.2,
+  end: 2.85,
 } as const;
 
 /** Screens of scrolling, and the moment that belongs to them. In between it runs evenly. */
 type Beats = readonly (readonly [screens: number, moment: number])[];
-const WIDE: Beats = [[0, 0], [0.312, TIME.snap], [1.922, TIME.pin], [1.922 + TIME.end - TIME.pin, TIME.end]];
+const WIDE: Beats = [[0, 0], [0.312, TIME.snap], [1.522, TIME.pin], [1.522 + TIME.end - TIME.pin, TIME.end]];
 const PHONE: Beats = [
   [0, 0],
   // He stands still.
@@ -56,13 +48,11 @@ const PHONE: Beats = [
   [0.85, TIME.field[0]],
   // The red field becomes the full stop, and he leaves.
   [1.1, TIME.gone],
-  // The pistol is built.
-  [1.55, TIME.load[0]],
-  // It turns and aims.
-  [1.85, TIME.shot],
-  // The shot, and the flight through the name.
-  [2.3, TIME.pin],
-  [3.3, TIME.end],
+  // The full stop comes out of the name.
+  [1.4, TIME.go],
+  // It rolls along the name.
+  [1.85, TIME.pin],
+  [2.85, TIME.end],
 ];
 
 /**

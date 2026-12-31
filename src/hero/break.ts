@@ -8,7 +8,7 @@ export const LOOSE = 1;
 
 /**
  * The first J breaking into pieces. Every position is worked out from the story
- * time, so scrolling up repairs the letter. `hit` = height of the bullet's line.
+ * time, so scrolling up repairs the letter. `hit` = height of the ball's line.
  */
 export function createBreak(letter: Letter, depth: number, ink: Material, line: number, count: number) {
   const group = new Group();

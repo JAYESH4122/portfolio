@@ -5,7 +5,7 @@ import { cutSheet, isHeld, mendSheet, openScroll, RIP, ripHold, tipAt, type Rip 
 
 /**
  * Holds the projects in view while the sheet above them is torn open by scrolling. As soon
- * as the bullet flies, page-path.ts says how far the tear has come (data-tip), so both move as one.
+ * as the ball flies, page-path.ts says how far the tear has come (data-tip), so both move as one.
  */
 export function RipStage({ cover, children }: { cover: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -60,7 +60,7 @@ export function RipStage({ cover, children }: { cover: ReactNode; children: Reac
     };
     const resized = new ResizeObserver(measure);
     resized.observe(track.firstElementChild!);
-    // Runs in the same frame in which the bullet has moved.
+    // Runs in the same frame in which the ball has moved.
     const led = new MutationObserver(paint);
     led.observe(track, { attributeFilter: ["data-tip"] });
     window.addEventListener("scroll", queue, { passive: true });

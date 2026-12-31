@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { STORY_MODE } from "@/config/site";
 
 /** Adds depth and the scroll story once the page has loaded. Without WebGL the still hero simply stays. */
 export function HeroScene() {
@@ -34,7 +33,7 @@ export function HeroScene() {
         story.dispose();
         stage.dispose();
       };
-      const view = await createHeroView(hero, canvas, stage.renderer, story, STORY_MODE);
+      const view = await createHeroView(hero, canvas, stage.renderer, story);
       if (cancelled) return view.dispose();
       stage.add(view);
     };

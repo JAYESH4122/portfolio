@@ -4,7 +4,7 @@ import { isHeld, OPENED, RIP, ripHold, tearLine, tipAt } from "./rip";
 
 type Point = [x: number, y: number];
 
-/** A logo the bullet fires out of the line it draws, in page positions. */
+/** A logo the ball fires out of the line it draws, in page positions. */
 export type Shot = { item: HTMLElement; logo: SVGElement; from: Point; to: Point; size: number; turn: number; fired: boolean };
 
 /** Lines with rounded corners, measured by the distance along them. */
@@ -70,14 +70,14 @@ export function contentScroll() {
   return window.scrollY - (hold ? heldBy(hold) : 0);
 }
 
-/** The same without the hold of the projects, too: for the bullet, whose way knows neither. */
+/** The same without the hold of the projects, too: for the ball, whose way knows neither. */
 export function flightScroll() {
   const track = document.querySelector<HTMLElement>(".rip-track");
   return contentScroll() - (track ? ripHold(track).held : 0);
 }
 
 /**
- * The bullet's way through About, Work and Contact, taken from where the real
+ * The ball's way through About, Work and Contact, taken from where the real
  * elements are. `startScroll` = scroll position at which it leaves the hero. All page effects are worked out from how far it has come.
  */
 export function createPagePath(start: Point, startScroll: number, bulletLength: number) {
@@ -252,7 +252,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
         write(title, "--in", ramp(share, place * 0.8, place * 0.8 + 0.2));
         for (const item of shots) item.shot.fired = share >= item.share;
       }
-      // The section line grows both ways from where the bullet meets it.
+      // The section line grows both ways from where the ball meets it.
       if (rule) write(about, "--draw", Math.min(1, Math.max(0, (nose - rule[0] + 60) / two.left)));
       if (held) {
         // The tear is exactly where the tip is. Once that has left, it runs on until all is open.

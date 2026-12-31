@@ -9,7 +9,7 @@ import { createKeyLight, KEY } from "./studio";
 const HEIGHT = 34;
 const STEPS = 36;
 
-/** The bullet beside the text: it follows the page path a little above the paper, with its shadow and smoke. */
+/** The ball beside the text: it follows the page path a little above the paper, with its shadow and smoke. */
 export function createPageFlight(body: { geometry: BufferGeometry; material: Material }, brassy: boolean, environment: Texture) {
   const scene = new Scene();
   scene.environment = environment;
@@ -48,7 +48,7 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
 
   return {
     scene,
-    /** `toScreen` turns page positions into scene positions, `length` is the bullet's length in pixels. */
+    /** `toScreen` turns page positions into scene positions, `length` is the ball's length in pixels. */
     update(path: PagePath, distance: number, length: number, toScreen: (x: number, y: number) => [number, number], cameraDistance: number) {
       const { route } = path;
       const lifted = (x: number, y: number, z: number): [number, number, number] => {

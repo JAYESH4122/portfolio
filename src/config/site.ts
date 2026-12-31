@@ -1,11 +1,3 @@
-export type StoryMode = "shot" | "clean";
-
-/**
- * "shot"  – the story as designed: aim, shot, bullet.
- * "clean" – no weapon anywhere: a flying red dot replaces it.
- */
-export const STORY_MODE: StoryMode = "shot";
-
 export const site = {
   name: "Jayesh PJ",
   role: "Software engineer, full-stack and AI",
