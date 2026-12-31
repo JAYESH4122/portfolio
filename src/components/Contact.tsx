@@ -4,14 +4,14 @@ import { site } from "@/config/site";
 import { CARD_W, WAVE } from "@/three/card-wave";
 import { LinkedIn } from "./Icons";
 
-/** What the card sheds as it turns over, the nearest first. globals.css says where each one hangs. */
-const TRAIL = [1, 2, 3, 4];
+/** The squares around the card, the largest first: each one lies on the one before. */
+const SQUARES = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 /**
  * The end of the story: the card comes down once more, with its pattern up, and turns over. Its
- * other side is a calling card, the full stop of the headline: when it hits the paper the headline
- * gets its shadow, three flaps fall open and the address is typed. page-path.ts says how far it is,
- * in `data-card`: "away", then "back"; without it, it lies there turned over.
+ * other side is a calling card, the full stop of the headline: when it lands the squares of its
+ * pattern fill the section, three flaps fall open and the address is typed. page-path.ts says how
+ * far it is, in `data-card`: "away", then "back"; without it, it lies there turned over.
  */
 export function Contact() {
   const mail = `mailto:${site.email}`;
@@ -29,7 +29,7 @@ export function Contact() {
         <span>meaningful</span>
       </h2>
       <div className="landing">
-        {TRAIL.map((step) => <span key={step} className="landing-trail" aria-hidden="true" />)}
+        {SQUARES.map((i) => <span key={i} className="landing-square" aria-hidden="true" style={{ "--i": i } as CSSProperties} />)}
         <span className="calling-shadow" aria-hidden="true" />
         <div className="calling">
           <address className="calling-card">
