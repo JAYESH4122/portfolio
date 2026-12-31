@@ -1,22 +1,24 @@
+import type { CSSProperties } from "react";
+import { SiGithub, SiGmail } from "react-icons/si";
 import { site } from "@/config/site";
 import { CARD_W, WAVE } from "@/three/card-wave";
+import { LinkedIn } from "./Icons";
 
 /** What the card sheds as it turns over, the nearest first. globals.css says where each one hangs. */
 const TRAIL = [1, 2, 3, 4];
 
-/** The last part of an address: what somebody is called there. */
-const handle = (url: string) => url.split("/").pop();
-
 /**
  * The end of the story: the card comes down once more, with its pattern up, and turns over. Its
- * other side is a calling card, the full stop of the headline. page-path.ts says how far it is,
+ * other side is a calling card, the full stop of the headline: when it hits the paper the headline
+ * springs up out of it, three flaps fall open and the address is typed. page-path.ts says how far it is,
  * in `data-card`: "away", then "back"; without it, it lies there turned over.
  */
 export function Contact() {
-  const [user, host] = site.email.split("@");
+  const mail = `mailto:${site.email}`;
   const links = [
-    { label: "GitHub", href: site.github },
-    { label: "LinkedIn", href: site.linkedin },
+    { label: "Email", href: mail, Logo: SiGmail },
+    { label: "GitHub", href: site.github, Logo: SiGithub },
+    { label: "LinkedIn", href: site.linkedin, Logo: LinkedIn },
   ];
   const half = CARD_W / 2;
   return (
@@ -32,15 +34,15 @@ export function Contact() {
         <div className="calling">
           <address className="calling-card">
             <p className="calling-facts">
-              <span>Based in {site.location}</span> <span>{site.availability}</span>
+              <span>{site.availability}</span> <span>{site.location}</span>
             </p>
-            <a className="calling-email" href={`mailto:${site.email}`}>{user}@<wbr />{host}</a>
+            <a className="calling-email" href={mail} style={{ "--letters": site.email.length } as CSSProperties}>
+              <span>{site.email}</span>
+            </a>
             <ul>
-              {links.map(({ label, href }) => href && (
+              {links.map(({ label, href, Logo }) => href && (
                 <li key={label}>
-                  <a href={href}>
-                    <span>{label}</span> <span className="calling-handle">{handle(href)}</span>
-                  </a>
+                  <a href={href} aria-label={label}><Logo aria-hidden="true" /></a>
                 </li>
               ))}
             </ul>

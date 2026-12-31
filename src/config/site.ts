@@ -11,9 +11,3 @@ export const site = {
   /** Full profile URL. While this is null, no LinkedIn link is shown. */
   linkedin: "https://www.linkedin.com/in/jayeshpj412" as string | null,
 };
-
-export const navLinks = [
-  { label: "Work", href: "/#work" },
-  { label: "About", href: "/#about" },
-  { label: "Contact", href: "/#contact" },
-];

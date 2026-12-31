@@ -28,7 +28,7 @@
   :root {
     --gutter: calc(30.5 * var(--u));
     --header: round(46 * var(--h), 1px);
-    --footer: calc(44 * var(--u));
+    --footer: calc(36 * var(--u));
     --label: clamp(12px, 9.4 * var(--u), 18px);
     --text: clamp(15px, 12.2 * var(--u), 24px);
   }
@@ -323,31 +323,64 @@ body:has(.hero-track) > .header { display: none; }
 */
 /* Its own layer, so the trail can lie behind the headline. */
 .contact { container-type: inline-size; isolation: isolate; overflow: clip; }
-.contact h2 { padding: 44px var(--gutter) 0; font-size: min(56px, 14vw); line-height: 1.08; }
+.contact h2 { padding: 44px var(--gutter) 0; font-size: min(56px, 14vw); line-height: 1.12; }
 .landing { --card: min(100cqi - 2 * var(--gutter) - 28px, 340px); position: relative; width: var(--card); height: var(--card); margin: 52px auto 56px; }
 /*
-  One number moves all of it: --turn, from 0 (just landed, pattern up) to 1 (turned over). The card
-  is lifted off the paper on the way, its shadow runs out and comes back, light passes over it, and
-  what it leaves behind fans out from under it.
+  Four numbers move all of it, each from 0 to 1. --turn: the card is thrown up, turns over one and a
+  half times and hits the paper. That sets off the rest: --rise, the headline springs up out of the
+  paper; --fan, what the card leaves behind opens from under it; --open, the flaps with the logos
+  fall down one by one and the address is typed. All 1 is how it stays, and how it is without motion.
 */
 @property --turn { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --fan { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --open { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --rise { syntax: "<number>"; inherits: true; initial-value: 1; }
 .landing {
   /* The flying card comes to rest at this angle: page-path.ts reads it from .calling. */
   --tilt: 7deg;
   --up: sin(var(--turn) * 180deg);
+  --round: calc((var(--turn) - 1) * 540deg);
 }
-.landing[data-card]:not(:focus-within) { --turn: 0; }
+.landing[data-card]:not(:focus-within) { --turn: 0; --fan: 0; --open: 0; }
 .landing[data-card="away"]:not(:focus-within) :is(.calling, .calling-shadow, .landing-trail) { opacity: 0; }
+.contact:has(.landing[data-card]:not(:focus-within)) h2 > span { --rise: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  /* Not while it is away (hidden, but still within reach of the keyboard): it has to be face down again before it lands the next time. */
-  .landing:not([data-card="away"]) { transition: --turn 1.15s cubic-bezier(0.5, 0, 0.12, 1); }
+  /* It hits the paper at 1.05s, at speed. */
+  .landing:not([data-card]) { transition: --turn 1.05s cubic-bezier(0.3, 0.1, 0.66, 0.86), --fan 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.95s, --open 1.7s linear 1.1s; }
+  /* On the way back it closes first. Not while it is away (hidden, but still within reach of the keyboard): it has to be face down again before it lands the next time. */
+  .landing[data-card="back"] { transition: --open 0.3s linear, --fan 0.45s ease-in, --turn 0.95s cubic-bezier(0.4, 0, 0.3, 1) 0.2s; }
+  .contact h2 > span { transition: --rise 0.35s ease-in; }
+  .contact:not(:has(.landing[data-card])) h2 > span { transition: --rise 0.75s cubic-bezier(0.3, 2.1, 0.5, 1) calc(1.02s + 0.07s * var(--line)); }
 }
+
+/* Each line is a solid block, lit like the card: up and to the right of its foot, which stays where it is. */
+.contact h2 > span {
+  --line: 0;
+  --deep: calc(0.0078em * var(--rise));
+  /* Not there while it lies flat, or red would show around the letters. */
+  --side: rgb(196 34 30 / clamp(0, var(--rise) * 6, 1));
+  width: fit-content;
+  letter-spacing: 0.014em;
+  translate: calc(8 * var(--deep)) calc(-8 * var(--deep));
+  text-shadow:
+    calc(-1 * var(--deep)) var(--deep) var(--side),
+    calc(-2 * var(--deep)) calc(2 * var(--deep)) var(--side),
+    calc(-3 * var(--deep)) calc(3 * var(--deep)) var(--side),
+    calc(-4 * var(--deep)) calc(4 * var(--deep)) var(--side),
+    calc(-5 * var(--deep)) calc(5 * var(--deep)) var(--side),
+    calc(-6 * var(--deep)) calc(6 * var(--deep)) var(--side),
+    calc(-7 * var(--deep)) calc(7 * var(--deep)) var(--side),
+    calc(-8 * var(--deep)) calc(8 * var(--deep)) var(--side),
+    calc(-13 * var(--deep)) calc(14 * var(--deep)) calc(9 * var(--deep)) rgb(17 17 17 / 0.3);
+}
+.contact h2 > span:nth-child(2) { --line: 1; }
+.contact h2 > span:nth-child(3) { --line: 2; }
 
 .calling {
   position: absolute;
   inset: 0;
   rotate: var(--tilt);
-  transform: perspective(calc(4.5 * var(--card))) translateZ(calc(0.42 * var(--card) * var(--up))) rotateY(calc((var(--turn) - 1) * 180deg)) rotateZ(calc(-5deg * var(--up)));
+  transform: perspective(calc(4.5 * var(--card))) translateZ(calc(0.75 * var(--card) * var(--up))) rotateX(calc(14deg * var(--up))) rotateY(var(--round)) rotateZ(calc(-8deg * var(--up)));
   transform-style: preserve-3d;
 }
 .calling-card, .calling-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -359,17 +392,14 @@ body:has(.hero-track) > .header { display: none; }
   position: absolute;
   inset: 3%;
   rotate: var(--tilt);
-  translate: calc(var(--card) * (-0.025 - 0.14 * var(--up))) calc(var(--card) * (0.05 + 0.13 * var(--up)));
-  scale: max(0.12, cos(var(--turn) * 180deg), -1 * cos(var(--turn) * 180deg)) 1;
+  translate: calc(var(--card) * (-0.025 - 0.2 * var(--up))) calc(var(--card) * (0.05 + 0.2 * var(--up)));
+  scale: max(0.12, cos(var(--round)), -1 * cos(var(--round))) 1;
   background: var(--ink);
-  filter: blur(calc(0.035 * var(--card)));
-  opacity: calc(0.3 + 0.2 * var(--turn) - 0.12 * var(--up));
+  filter: blur(calc((0.035 + 0.035 * var(--up)) * var(--card)));
+  opacity: calc(0.3 + 0.2 * var(--turn) - 0.2 * var(--up));
 }
 
 .calling-card {
-  display: flex;
-  flex-direction: column;
-  padding: 7.5% 7.5% 4%;
   background: var(--red);
   color: var(--paper);
   font-size: max(14px, 0.041 * var(--card));
@@ -379,24 +409,53 @@ body:has(.hero-track) > .header { display: none; }
 /* The light that passes over the lacquer. */
 .calling-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 32%, rgb(255 246 230 / 0.3) 50%, transparent 68%) calc(170% - 240% * var(--turn)) 0 / 250% 100% no-repeat; opacity: var(--up); pointer-events: none; }
 .calling-card :focus-visible { outline-color: var(--paper); }
-.calling-facts { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1.2em; }
-.calling-email { margin-block: auto 0.24em; font-family: var(--anton); margin-left: -0.02em; font-size: calc(0.1455 * var(--card)); line-height: 1.04; text-transform: uppercase; transition: color 0.2s ease-out; }
-.calling-email:hover { color: var(--ink); }
-.calling-card li a { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: max(44px, 0.118 * var(--card)); border-top: 1px solid rgb(236 231 221 / 0.4); }
-.calling-card li span:first-child { font-weight: 600; }
-/* A line runs along the rule, from the name to the handle. */
-.calling-card li a::before { content: ""; position: absolute; inset: -1px 0 auto; height: 2px; background: currentColor; scale: 0 1; transform-origin: 0 0; transition: scale 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
-.calling-card li a:is(:hover, :focus-visible)::before { scale: 1; }
+.calling-facts { position: absolute; inset: 6.5% 7.5% auto; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1.2em; }
 
-/* They open with the card once it has passed its edge. Each one leaves a little later than the one before, from right under the card to where it hangs. */
+/* As wide as the card allows: every letter of the typewriter is 0.6em wide. It is typed while --open goes from 0.42 to 0.95. */
+.calling-email {
+  --typed: round(down, clamp(0, (var(--open) - 0.42) / 0.53, 1) * var(--letters), 1);
+  position: absolute;
+  left: 7.5%;
+  bottom: 38.4%;
+  font: 700 calc(0.85 * var(--card) / (0.6 * var(--letters)))/1.35 var(--mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.calling-email span { display: block; clip-path: inset(-10% calc((var(--letters) - var(--typed)) * 1ch) -10% -10%); background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.calling-email:is(:hover, :focus-visible) span { background-size: 100% 2px; }
+/* The full stop types it. */
+.calling-email::after { content: ""; position: absolute; left: calc(var(--typed) * 1ch + 0.08em); bottom: 0.3em; width: 0.5em; height: 0.5em; background: var(--ink); opacity: calc(clamp(0, (var(--open) - 0.38) * 40, 1) * clamp(0, (1 - var(--open)) * 25, 1)); pointer-events: none; }
+
+/* The three flaps. Half a pixel over the edge, so that no red shows around them. */
+.calling-card ul { position: absolute; inset: auto -0.5px -0.5px; height: 33.3%; display: flex; gap: max(2px, 0.0047 * var(--card)); }
+.calling-card li {
+  --flap: 0;
+  --fall: clamp(0, (var(--open) - 0.13 * var(--flap)) / 0.5, 1);
+  /* How far it still stands off: it falls, and bounces twice. */
+  --off: calc((1 - var(--fall)) * (1 - var(--fall)) * max(cos(var(--fall) * 450deg), -1 * cos(var(--fall) * 450deg)));
+  flex: 1;
+  transform: perspective(calc(1.6 * var(--card))) rotateX(calc(115deg * var(--off)));
+  transform-origin: 50% 0;
+  opacity: clamp(0, var(--fall) * 30, 1);
+}
+.calling-card li:nth-child(2) { --flap: 1; }
+.calling-card li:nth-child(3) { --flap: 2; }
+.calling-card li a { position: relative; display: grid; place-items: center; height: 100%; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 0 no-repeat var(--paper); color: var(--red); transition: background-size 0.35s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease-out; }
+.calling-card li a::after { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: calc(0.45 * var(--off)); pointer-events: none; }
+.calling-card li svg { width: calc(0.156 * var(--card)); height: auto; transition: scale 0.35s cubic-bezier(0.34, 1.7, 0.5, 1); }
+.calling-card li a:is(:hover, :focus-visible) { background-size: 100% 100%; color: var(--paper); }
+.calling-card li a:is(:hover, :focus-visible) svg { scale: 1.12; }
+.calling-card li a:active svg { scale: 0.94; }
+.calling-card li a:focus-visible { outline-offset: -8px; }
+
+/* What it leaves behind. Each one goes a little later than the one before, from right under the card to where it hangs. */
 .landing-trail {
-  --out: clamp(0, (var(--turn) - 0.5 - 0.05 * var(--i)) / (0.5 - 0.05 * var(--i)), 1);
+  --out: clamp(0, (var(--fan) - 0.08 * var(--i)) / (1 - 0.08 * var(--i)), 1);
   position: absolute;
   z-index: -1;
   inset: 0;
   background: var(--red);
-  opacity: var(--pale);
-  scale: max(0, -1 * cos(var(--turn) * 180deg)) 1;
+  opacity: calc(var(--pale) * clamp(0, var(--fan) * 20, 1));
   rotate: calc(var(--tilt) + var(--spin) * var(--out));
   translate: calc(var(--x) * var(--card) * var(--out)) calc(var(--y) * var(--card) * var(--out));
 }
@@ -413,21 +472,9 @@ body:has(.hero-track) > .header { display: none; }
 }
 
 /* One pixel up, over the seam of the section above it. */
-.footer { position: relative; margin-top: -1px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 22px var(--gutter) 18px; background: var(--ink); color: var(--paper); }
-.footer :focus-visible { outline-color: var(--paper); }
+.footer { position: relative; margin-top: -1px; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px var(--gutter); background: var(--ink); color: var(--paper); }
 .footer-name { font: 400 22px/1.1 var(--anton); text-transform: uppercase; }
-.footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.footer nav a { padding-block: 10px; text-underline-offset: 5px; }
-.footer nav a:hover { text-decoration: underline; }
-.to-top .arrow { rotate: -90deg !important; }
-.text-link.to-top:hover .arrow { translate: 0 -4px; }
-/* Phones: the links come first, then the name with the small print. */
-@media (max-width: 639px) { .footer-name, .footer-note { order: 1; } }
-@media (max-width: 359px) { .footer-name { width: 100%; } }
-@media (min-width: 640px) {
-  .footer { display: grid; grid-template-columns: auto 1fr auto auto; }
-  .footer-note { grid-area: 1 / 2; }
-}
+.footer-name::after { content: ""; display: inline-block; width: 0.2em; height: 0.2em; margin-left: 0.08em; background: var(--red); }
 .footer-note { font-size: 13px; opacity: 0.72; }
 
 /* ---------- Desktop: positions read off theme.png ---------- */
@@ -468,15 +515,14 @@ body:has(.hero-track) > .header { display: none; }
   .cover-sheet h2 > span { display: inline; }
   .work-end { padding-block: calc(26 * var(--u)); }
   .work-stamp .stamp { font-size: calc(20 * var(--u)); }
-  /* Together with the footer, the last screen. */
   /* Headline and card stand on one line. min-height: together with the footer, the last screen. */
   .contact { display: flex; align-items: flex-end; justify-content: space-between; min-height: calc(100svh - var(--header) - var(--footer) + 1px); padding: calc(40 * var(--u)) calc(var(--gutter) + 8 * var(--u)) calc(38 * var(--u)) var(--gutter); }
-  .contact h2 { padding: 0; font-size: calc(62 * var(--u)); line-height: calc(64 * var(--u)); }
+  .contact h2 { padding: 0; font-size: calc(62 * var(--u)); line-height: calc(67 * var(--u)); }
   .landing { --card: max(300px, min(29cqi, 52svh)); flex: none; margin: 0; }
   .landing-trail:nth-child(2) { --x: 0.16; --y: -0.43; }
   .landing-trail:nth-child(3) { --x: 0.27; --y: -0.72; }
   .landing-trail:nth-child(4) { --x: 0.37; --y: -1.04; }
-  .footer { gap: calc(14 * var(--u)); min-height: var(--footer); padding-block: 0; }
+  .footer { min-height: var(--footer); padding-block: 0; }
   .footer-name { font-size: calc(13 * var(--u)); }
   .footer-note { font-size: clamp(12px, 8.4 * var(--u), 16px); }
 }

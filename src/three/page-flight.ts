@@ -1,4 +1,4 @@
-import { CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, ShadowMaterial, type BufferGeometry, type Material, type Texture } from "three";
+import { CircleGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, Scene, ShadowMaterial, type BufferGeometry, type Material, type Texture } from "three";
 import type { PagePath } from "@/story/page-path";
 import { CARD, createTrail, LEAN } from "./card";
 import { random, ramp } from "./motion";
@@ -19,8 +19,9 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
   const light = createKeyLight(600, REACH);
   light.shadow.mapSize.set(512, 512);
   light.shadow.radius = 5;
-  const paper = new Mesh(new PlaneGeometry(6000, 6000), new ShadowMaterial({ color: "#111111", opacity: 0.2 }));
+  const paper = new Mesh(new CircleGeometry(1, 64), new ShadowMaterial({ color: "#111111", opacity: 0.2 }));
   paper.receiveShadow = true;
+  paper.rotation.z = Math.atan2(KEY.y, KEY.x);
   const mesh = new Mesh(body.geometry, body.material);
   mesh.castShadow = true;
   const flyer = new Group().add(mesh);
@@ -107,6 +108,9 @@ export function createPageFlight(body: { geometry: BufferGeometry; material: Mat
         lens.updateProjectionMatrix();
       }
       light.target.position.set(flyer.position.x, flyer.position.y, 0);
+      // Only as much paper as the light reaches, drawn out the way it falls: past that the edge of its shadow map would show.
+      paper.position.copy(light.target.position);
+      paper.scale.set((0.94 * reach) / KEY.z, 0.94 * reach, 1);
       light.position.copy(KEY).multiplyScalar(600).add(light.target.position);
     },
     dispose() {
