@@ -101,14 +101,29 @@
   .slip[data-torn] { visibility: hidden; animation-duration: 1ms; }
 }
 
+/* Dolls inside dolls. --tall = the largest one. */
+.background { --tall: min(236px, 62vw); position: relative; overflow: clip; padding: 52px var(--gutter) 64px; }
 .background-page { position: relative; padding-left: 20px; }
-.background { padding: 52px var(--gutter) 64px; }
-.background h2 { font-size: min(38px, 9vw); line-height: 1.12; }
-.background ol { display: grid; gap: 30px; margin-top: 20px; }
-.education { margin-top: 48px; }
-.years { font: 400 24px/1.3 var(--anton); text-transform: uppercase; }
-.background h3 { font: 600 1.12em/1.35 var(--sans); text-transform: none; }
-.entry-text { max-width: 34em; margin-top: 8px; text-wrap: pretty; }
+.background h2 { font-size: min(52px, 13vw); line-height: 1.12; }
+.jobs-head p { max-width: 24em; margin-top: 8px; text-wrap: pretty; }
+.background ol { display: grid; gap: 26px; margin-top: 30px; }
+.education { margin-top: 56px; }
+.education .rung { margin-top: 22px; }
+.rung { display: grid; grid-template-columns: calc(0.56 * var(--tall)) 1fr; align-items: end; gap: 22px; }
+.doll { position: relative; justify-self: center; height: calc(var(--size) * var(--tall)); aspect-ratio: 58 / 104; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* The stills have room around the doll for its shadow and its hat. */
+.doll img { position: absolute; inset: -12% -25%; width: 150%; max-width: none; height: 124%; }
+.doll-text { padding-bottom: 6px; }
+.doll-text p:last-child { margin-top: 4px; font-size: 0.94em; line-height: 1.45; text-wrap: pretty; }
+.years { font-weight: 600; font-size: 0.88em; color: var(--red); }
+.background h3 { font: 400 27px/1.25 var(--anton); text-transform: uppercase; }
+.doll-scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.background[data-scene="ready"] {
+  .doll-scene { opacity: 1; }
+  .doll img { visibility: hidden; }
+  .doll-text { transition: opacity 0.35s, translate 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .rung:not([data-out]) .doll-text { opacity: 0; translate: 0 14px; }
+}
 
 @media (min-width: 900px) {
   /* One screen: the name above the buttons, the machine beside them. */
@@ -122,13 +137,26 @@
   .slip h3 { font-size: calc(17 * var(--h)); }
   .slip-paper { padding: calc(9 * var(--h)) calc(12 * var(--h)) calc(14 * var(--h)); }
 
-  .background { padding-block: calc(40 * var(--u)) calc(48 * var(--u)); }
-  .background h2 { font-size: calc(40 * var(--u)); line-height: calc(46 * var(--u)); }
-  .background-page { display: grid; grid-template-columns: calc(548 * var(--u)) 1fr; padding-left: 0; }
-  .background .trail { left: calc(548 * var(--u)); }
-  .background ol { gap: calc(24 * var(--u)); margin-top: calc(16 * var(--u)); }
-  .jobs li { display: grid; grid-template-columns: calc(322 * var(--u)) 1fr; padding-right: calc(20 * var(--u)); }
-  .education { margin-top: 0; padding-left: max(32px, 20 * var(--u)); }
-  .years { font-size: calc(26 * var(--u)); line-height: calc(30 * var(--u)); }
-  .education .years { margin-bottom: calc(6 * var(--u)); }
+  /* One row on one floor, which everything stands on: the degree, the line, and the job growing to the right. */
+  .background { --tall: calc(298 * var(--h)); display: grid; min-height: min(100svh, 515 * var(--u)); padding-block: calc(30 * var(--h)) calc(24 * var(--h)); }
+  .background-page { display: grid; grid-template: minmax(calc(326 * var(--h)), 1fr) auto / calc(178 * var(--u)) 0.84fr 0.95fr 1.1fr 1.34fr; column-gap: calc(14 * var(--u)); padding-left: 0; }
+  .background h2 { font-size: calc(42 * var(--u)); line-height: 1.1; }
+  .jobs, .background ol, .rung { display: grid; grid-template: subgrid / subgrid; grid-row: 1 / 3; gap: inherit; margin: 0; }
+  .jobs { grid-column: 2 / 6; }
+  .background ol { grid-column: 1 / -1; }
+  .jobs-head { grid-area: 1 / 1 / 2 / 3; align-self: start; }
+  .jobs-head p { max-width: calc(226 * var(--u)); margin-top: calc(5 * var(--h)); }
+  .jobs .rung:nth-child(1) { grid-column: 4; }
+  .jobs .rung:nth-child(2) { grid-column: 3; }
+  .jobs .rung:nth-child(3) { grid-column: 2; }
+  .jobs .rung:nth-child(4) { grid-column: 1; }
+  .education { display: grid; grid-template: subgrid / subgrid; grid-area: 1 / 1 / 3 / 2; margin: 0; }
+  .education h2 { grid-area: 1 / 1; align-self: start; }
+  .education .rung { grid-area: 1 / 1 / 3 / 2; margin: 0 calc(16 * var(--u)) 0 0; }
+  .doll { align-self: end; justify-self: start; }
+  .doll-text { align-self: start; margin-top: 0; padding: calc(8 * var(--h)) 0 0; border-top: 2px solid; }
+  .doll-text p:last-child { font-size: 0.84em; }
+  .years { font-size: 0.8em; }
+  .background h3 { font-size: calc(17 * var(--u)); }
+  .background .trail { left: calc(174 * var(--u)); }
 }
