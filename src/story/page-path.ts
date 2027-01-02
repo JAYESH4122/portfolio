@@ -91,6 +91,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const [press] = all(".work-stamp .stamp");
   /** The lines down the sections between the stamp and Contact. */
   const trails = all(".trail");
+  /** The services: a machine with a card reader, which this card goes down. */
+  const [shop] = all(".services");
   const [landing] = all(".landing");
   const [calling] = all(".calling");
 
@@ -108,6 +110,7 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     delete landing.dataset.card;
     // The sheet over the projects follows the scroll position by itself again.
     delete track.dataset.tip;
+    delete shop.dataset.waiting;
   };
   clear();
 
@@ -168,10 +171,15 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   go(...tear(outside - sheet.left));
   go(outside, last[1]);
   go(...last);
-  // Along the top of each section to its line, and down that.
+  // Along the top of each section to its line, and down that. Where text follows below a line, it goes round that, outside the window.
   const lines = trails.map((trail) => ({ trail, ...box(trail, true), edge: box(trail.closest("section")!, true).top }));
   let beside = last[0];
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
+    if (i && line.edge - lines[i - 1].bottom > 60) {
+      // Far enough for its shadow, too.
+      beside = outside + 70;
+      go(beside, lines[i - 1].bottom);
+    }
     go(beside, line.edge);
     go(line.left, line.edge);
     go(line.left, line.bottom);
@@ -219,9 +227,11 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const pressed = mark(last, seen(last[1], 0.72));
   const drawn = lines.map(({ trail, left, top, bottom }) => {
     const range = [mark([left, top], seen(top, 0.6)), mark([left, bottom], seen(bottom, 0.66))];
-    const stops = [...trail.parentElement!.querySelectorAll<HTMLElement>(".stop")].map((stop) => ({ stop, at: range[0] + box(stop, true).bottom - top }));
-    return { trail, range, stops };
+    return { trail, range };
   });
+  // The card reader, as a share of the machine's height.
+  const machine = box(shop.querySelector(".machine")!, true);
+  const paid = drawn[0].range[0] + lerp(machine.top, machine.bottom, 0.5) - lines[0].top;
   marks.push({ distance: route.length, scroll: Math.min(furthest - 26, seen(end[1], 0.78)), y: end[1] });
   // Nothing happens before it can be seen, and nothing moves faster than the eye follows.
   marks.forEach((item, i) => {
@@ -305,10 +315,9 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
         if (track.dataset.tip !== text) track.dataset.tip = text;
       }
       write(press, "--press", settle(nose, pressed - 40, pressed + 50));
-      for (const { trail, range, stops } of drawn) {
-        write(trail, "--draw", Math.min(1, Math.max(0, (nose - range[0]) / (range[1] - range[0]))));
-        for (const { stop, at } of stops) write(stop, "--press", settle(nose, at - 30, at + 60));
-      }
+      for (const { trail, range } of drawn) write(trail, "--draw", Math.min(1, Math.max(0, (nose - range[0]) / (range[1] - range[0]))));
+      if (nose < paid) shop.dataset.waiting = "";
+      else delete shop.dataset.waiting;
       const landed = distance >= route.length - 0.5;
       // The calling card takes the place of the flying one, and turns over.
       const card = !landed ? "away" : scroll < turning ? "back" : undefined;
