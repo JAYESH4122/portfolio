@@ -4,13 +4,20 @@
 .trail { position: absolute; inset-block: 0; left: 0; width: 1px; background: currentColor; transform: scaleY(var(--draw, 1)); transform-origin: 0 0; }
 
 /* The machine stands on the floor of the section. --m = its width. */
-.services { --m: min(100vw - 2 * var(--gutter), 480px); --name: min(84px, 21vw); position: relative; padding: 34px var(--gutter) 48px; background: var(--red); color: var(--paper); }
+.services { --m: min(100vw - 2 * var(--gutter), 480px); --name: min(84px, 21vw); position: relative; padding: 34px var(--gutter) 48px; overflow: clip; background: var(--red); color: var(--paper); }
 .services :focus-visible { outline-color: var(--paper); }
 .services h2 { font-size: var(--name); line-height: 1.1; }
 /* A cable from the top of the section into the machine, above its card reader. */
 .services .trail { right: calc(50% - 0.337 * var(--m)); bottom: auto; left: auto; height: calc(52px + 1.1 * var(--name) + 1.14 * var(--m)); }
 
-.machine { position: relative; display: block; width: var(--m); height: auto; margin: 18px auto 0; font-family: var(--anton); text-anchor: middle; user-select: none; }
+.machine-box { position: relative; width: var(--m); margin: 18px auto 0; }
+/* The 3D machine has room around it for its side and its shadow. MARGIN in three/machine-view.ts is the same share. */
+.machine-scene { position: absolute; inset: calc(-0.16 * var(--m)); width: calc(1.32 * var(--m)); height: calc(1.32 * var(--m) + var(--m) * 112 / 688); opacity: 0; pointer-events: none; touch-action: pan-y pinch-zoom; }
+.services[data-scene="ready"] {
+  .machine-scene { opacity: 1; pointer-events: auto; }
+  .machine { visibility: hidden; }
+}
+.machine { display: block; width: 100%; height: auto; font-family: var(--anton); text-anchor: middle; user-select: none; }
 .thing { transform: translate(var(--x), var(--y)) scale(0.8); cursor: pointer; }
 .thing-in { animation: restock 0.3s ease-out backwards; transition: translate 0.2s ease-out; }
 .thing:hover .thing-in { translate: 0 -8px; }
@@ -31,17 +38,43 @@
 .pad[data-on] path { fill: var(--red); }
 .display-empty { display: none; }
 
-.order { position: relative; margin-top: 24px; }
+/* Over the shadow of the machine, so that its canvas takes no taps from the list. */
+.order { position: relative; z-index: 1; margin-top: 24px; }
 .codes { border-bottom: 2px solid; }
-.codes button { display: flex; width: 100%; min-height: 48px; padding-block: 7px; border-top: 2px solid var(--paper); font: 400 min(25px, 5.7vw)/1.3 var(--anton); text-align: left; text-transform: uppercase; cursor: pointer; }
-.codes span { flex: none; width: 1.95em; }
-.codes button:hover { color: #fff; }
+.codes button { display: flex; align-items: center; gap: 0.62em; width: 100%; min-height: 48px; padding-block: 7px; border-top: 2px solid var(--paper); font: 400 min(25px, 5.7vw)/1.3 var(--anton); text-align: left; text-transform: uppercase; cursor: pointer; }
+/* The same buttons as on the machine. */
+.codes kbd { flex: none; width: 2.1em; border-radius: 0.16em; background: var(--paper); box-shadow: 0 0.14em 0 #7c1411; color: var(--ink); font: 400 0.76em/1.5 var(--anton); text-align: center; transition: translate 0.12s, box-shadow 0.12s; }
+.codes button:is(:hover, [data-over]) { color: #fff; }
+.codes button:is(:hover, [data-over]) kbd { background: #fff; translate: 0 0.05em; box-shadow: 0 0.09em 0 #7c1411; }
 .codes button[aria-selected="true"] { color: var(--ink); }
-/* All slips lie on one place, so the longest sets the height and nothing below ever moves. */
-.slips { display: grid; margin-top: 20px; }
-.slip { grid-area: 1 / 1; align-self: start; visibility: hidden; padding: 18px 20px 26px; background: var(--paper); color: var(--ink); mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
-.slip[data-on] { visibility: visible; animation: print 0.55s steps(8) 0.6s backwards; }
-@keyframes print { from { clip-path: inset(0 0 100%); } }
+.codes button[aria-selected="true"] kbd { background: var(--ink); color: var(--paper); translate: 0 0.14em; box-shadow: none; }
+
+/* The printer. Its mouth hides the paper that is not out yet. All slips lie on one place, so the longest sets the height and nothing below ever moves. */
+.slips { position: relative; display: grid; margin-top: 20px; padding: 7px 10px 0; clip-path: inset(0 -40px -60vh); perspective: 900px; }
+.slips::before { content: ""; position: absolute; z-index: 2; inset: 0 0 auto; height: 11px; border-radius: 6px; background: linear-gradient(#2e2a27, #0b0a0a 55%, #000); box-shadow: 0 1px 0 rgb(255 255 255 / 0.22), 0 5px 9px -2px rgb(60 0 0 / 0.55); }
+/* Above its mouth there is no paper to be seen. */
+.slip { grid-area: 1 / 1; align-self: start; visibility: hidden; clip-path: inset(0 -40px -60vh); }
+.slip-paper { padding: 18px 20px 26px; background: linear-gradient(rgb(40 20 10 / 0.3), transparent 14px), linear-gradient(100deg, #f3efe6, var(--paper) 45%, #e4ddcf); color: var(--ink); mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; transform-origin: 50% 0; }
+.slip[data-on] { visibility: visible; }
+.slip[data-on] .slip-paper { animation: print 1.15s 0.22s backwards; }
+/* Line by line, each with a small stop, then the paper swings out flat. */
+@keyframes print {
+  0% { transform: translateY(-102%) rotateX(0); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  13% { transform: translateY(-84%) rotateX(-5deg); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  26% { transform: translateY(-66%) rotateX(-9deg); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  39% { transform: translateY(-46%) rotateX(-13deg); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  52% { transform: translateY(-24%) rotateX(-16deg); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  66% { transform: translateY(0) rotateX(-18deg); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  84% { transform: translateY(0) rotateX(5deg); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+/* One pull, and the old one sails away. */
+.slip[data-torn] { z-index: 1; visibility: visible; clip-path: none; pointer-events: none; animation: torn 0.5s forwards; }
+@keyframes torn {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  24% { transform: translate(5px, 9px) rotate(1.6deg); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  100% { transform: translate(-26px, 46vh) rotate(-9deg); opacity: 0; }
+}
 .slip :focus-visible { outline-color: var(--red); }
 .slip p { text-wrap: pretty; }
 .slip h3 { font-size: 22px; line-height: 1.25; text-wrap: balance; }
@@ -54,16 +87,18 @@
 
 .services[data-waiting]:not([data-used]) {
   .dropped { transform: translate(var(--x), var(--y)) scale(0.8); animation: none; }
-  .slip { clip-path: inset(0 0 100%); animation: none; }
+  .slip-paper { transform: translateY(-102%); animation: none; }
   .display { display: none; }
   .display-empty { display: inline; }
   .pad path { fill: var(--paper); }
   .pad { fill: var(--ink); }
-  .codes button[aria-selected="true"] { color: inherit; }
+  .codes button[aria-selected="true"]:not(:hover, [data-over]) { color: inherit; }
+  .codes button[aria-selected="true"] kbd { background: var(--paper); color: var(--ink); translate: none; box-shadow: 0 0.14em 0 #7c1411; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dropped, .thing-in, .slip[data-on] { animation: none; transition: none; }
+  .dropped, .thing-in, .slip[data-on] .slip-paper { animation: none; transition: none; }
+  .slip[data-torn] { visibility: hidden; animation-duration: 1ms; }
 }
 
 .background-page { position: relative; padding-left: 20px; }
@@ -77,15 +112,15 @@
 
 @media (min-width: 900px) {
   /* One screen: the name above the buttons, the machine beside them. */
-  .services { --m: calc(392 * var(--h)); display: grid; grid-template: auto 1fr / 1fr var(--m); column-gap: calc(34 * var(--u)); min-height: min(100svh, 515 * var(--u)); padding-block: calc(24 * var(--h)) 0; overflow: clip; }
+  .services { --m: calc(392 * var(--h)); display: grid; grid-template: auto 1fr / 1fr var(--m); column-gap: calc(34 * var(--u)); min-height: min(100svh, 515 * var(--u)); padding-block: calc(24 * var(--h)) 0; }
   .services .trail { right: calc(var(--gutter) + 0.163 * var(--m)); bottom: 0; height: auto; }
   .services h2 { font-size: calc(80 * var(--h)); line-height: 1.1; }
-  .machine { grid-area: 1 / 2 / 3; align-self: end; margin: 0 0 calc(-8 * var(--h)); }
+  .machine-box { grid-area: 1 / 2 / 3; align-self: end; margin: 0 0 calc(-8 * var(--h)); }
   .order { align-self: end; margin-top: calc(10 * var(--h)); padding-bottom: calc(22 * var(--h)); }
   .codes button { min-height: 44px; padding-block: calc(2.5 * var(--h)); font-size: calc(17.5 * var(--h)); }
-  .slips { margin-top: calc(12 * var(--h)); font-size: clamp(14px, 10.4 * var(--h), 21px); }
+  .slips { margin-top: calc(12 * var(--h)); font-size: clamp(14px, 10 * var(--h), 21px); }
   .slip h3 { font-size: calc(17 * var(--h)); }
-  .slip { padding: calc(10 * var(--h)) calc(13 * var(--h)) calc(16 * var(--h)); }
+  .slip-paper { padding: calc(9 * var(--h)) calc(12 * var(--h)) calc(14 * var(--h)); }
 
   .background { padding-block: calc(40 * var(--u)) calc(48 * var(--u)); }
   .background h2 { font-size: calc(40 * var(--u)); line-height: calc(46 * var(--u)); }

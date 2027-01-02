@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { services, type Service } from "@/data/services";
+import { PADS, SLOTS } from "@/three/machine-layout";
 
 type Art = { body: string; fill: string; dark?: string; light?: string; red?: string; textY: number; text: string };
 
@@ -24,10 +25,8 @@ const ART: Record<Service["code"], Art> = {
   C1: { body: "M-128 0A40 40 0 0 1-134-78A52 52 0 0 1-62-112A70 70 0 0 1 58-124A56 56 0 0 1 132-76A39 39 0 0 1 128 0Z", fill: "#fff", textY: -34, text: "var(--red)" },
 };
 
-/** Where each thing stands, and how many turns its coil has. The last one has a shelf to itself. */
-const SLOTS: [x: number, y: number, turns: number][] = [[182, 222, 6], [394, 222, 6], [182, 390, 6], [394, 390, 6], [286, 556, 12]];
-/** The buttons: the last one is as wide as two. */
-const PADS: [x: number, y: number, width: number][] = [[536, 172, 68], [620, 172, 68], [536, 248, 68], [620, 248, 68], [536, 324, 152]];
+/** How many turns each coil has. */
+const TURNS = [6, 6, 6, 6, 12];
 
 function Thing({ service: { code, mark } }: { service: Service }) {
   const { body, fill, dark, light, red, textY, text } = ART[code];
@@ -42,7 +41,10 @@ function Thing({ service: { code, mark } }: { service: Service }) {
   );
 }
 
-/** The vending machine, with service number `on` in its tray. Only for the mouse: the list beside it has the real buttons. */
+/**
+ * The vending machine as a flat drawing, with service number `on` in its tray: MachineScene.tsx covers it with the
+ * same machine in 3D. Only for the mouse: the list beside it has the real buttons.
+ */
 export function Machine({ on, pick }: { on: number; pick: (index: number) => void }) {
   const place = (i: number) => ({ "--x": `${SLOTS[i][0]}px`, "--y": `${SLOTS[i][1]}px` }) as CSSProperties;
   return (
@@ -52,7 +54,7 @@ export function Machine({ on, pick }: { on: number; pick: (index: number) => voi
       {services.map((service, i) => i !== on && (
         <g key={service.code} className="thing" style={place(i)} onClick={() => pick(i)}><g className="thing-in"><Thing service={service} /></g></g>
       ))}
-      <path d={SLOTS.map(([x, y, turns]) => `M${x - turns * 11} ${y + 1}${"q11-20 22 0".repeat(turns)}`).join("")} fill="none" stroke="var(--ink)" strokeWidth="4" />
+      <path d={SLOTS.map(([x, y], i) => `M${x - TURNS[i] * 11} ${y + 1}${"q11-20 22 0".repeat(TURNS[i])}`).join("")} fill="none" stroke="var(--ink)" strokeWidth="4" />
       <path d="M72 222H500V246H72ZM72 390H500V414H72ZM72 556H500V590H72Z" fill="var(--ink)" />
       <g fontSize="20" fill="var(--paper)">{services.map(({ code }, i) => <text key={code} x={SLOTS[i][0]} y={SLOTS[i][1] + 20}>{code}</text>)}</g>
       <g key={on} className="thing dropped" style={place(on)}><Thing service={services[on]} /></g>
