@@ -1,8 +1,9 @@
 export type Service = {
   /** Its button on the machine, and what is written on the thing behind the glass. */
-  code: "A1" | "A2" | "B1" | "B2";
+  code: "A1" | "A2" | "B1" | "B2" | "C1";
   mark: string;
   name: string;
+  line: string;
   text: string;
   /** Work of this kind that is finished. Clients are never named here. */
   done: { text: string; link?: { label: string; href: string } }[];
@@ -13,48 +14,64 @@ export const services: Service[] = [
   {
     code: "A1",
     mark: "AI",
-    name: "AI products",
-    text: "AI with checks around it and a person in charge.",
+    name: "AI engineering and automation",
+    line: "The model writes. The harness decides.",
+    text: "AI features and bots with grounding, validation and retries built in, and a person making the final call.",
     done: [
-      { text: "answers from your own notes", link: { label: "My Learning Brain", href: "/work/my-learning-brain" } },
-      { text: "sends the best freelance jobs to Telegram", link: { label: "Job Radar", href: "https://github.com/JAYESH4122/job-radar" } },
-      { text: "An internal tool that drafts articles, checks them against evidence and hands them to a reviewer" },
+      { text: "An LLM content pipeline with evidence checks and human review: 1,000+ articles published" },
+      { text: "scored 341 jobs in its first month and sends the best to Telegram", link: { label: "Job Radar", href: "https://github.com/JAYESH4122/job-radar" } },
+      { text: "answers from your own notes, using vector search", link: { label: "My Learning Brain", href: "/work/my-learning-brain" } },
     ],
   },
   {
     code: "A2",
-    mark: "WEB",
-    name: "Web and software",
-    text: "Web apps and stores, from database to payments.",
+    mark: "APP",
+    name: "Product engineering",
+    line: "From an idea to something people can use.",
+    text: "Data model, interface, payments and launch, handled as one job. Start small, ship it, improve from there.",
     done: [
-      { text: "a live clothing store, built with a collaborator", link: { label: "WearVine", href: "/work/wearvine" } },
-      { text: "A localised shop with its own cost calculator" },
-      { text: "A vehicle rental site, moved to a new CMS" },
+      { text: "a live store with accounts, payments and order tracking, built with a collaborator", link: { label: "WearVine", href: "/work/wearvine" } },
+      { text: "A localised shop with product variants, pricing and a cost calculator" },
       { text: "A Shopify app for waitlists and referrals" },
     ],
   },
   {
     code: "B1",
-    mark: "FIX",
-    name: "Maintenance and support",
-    text: "Bugs, upgrades and repairs, whoever wrote it.",
+    mark: "WEB",
+    name: "Web, CMS and search",
+    line: "Built for editors. Ready for search.",
+    text: "Next.js with a headless CMS or WordPress: responsive, multi-language, and structured for search engines and AI assistants.",
     done: [
-      { text: "Found out why a page preview never loaded" },
-      { text: "Moved a website from Node.js 20 to 24" },
-      { text: "Fixed post copying in WordPress under PHP 8.3" },
-      { text: "Restored analytics and consent loading" },
+      { text: "A vehicle rental platform, moved to a headless CMS" },
+      { text: "A travel section rebuilt in Next.js, with content editors can update" },
+      { text: "Article templates, clean URLs and sitemaps for three markets" },
+      { text: "A page history in WordPress, so editors see who changed what" },
     ],
   },
   {
     code: "B2",
-    mark: "AWS",
-    name: "AWS and cloud",
-    text: "Build pipelines, releases, storage and permissions.",
+    mark: "CI/CD",
+    name: "DevOps and CI/CD",
+    line: "Same pipeline. Any teammate.",
+    text: "Automated builds, tests and releases that don’t depend on one person.",
     done: [
-      { text: "Set up a build and release pipeline, and trained two teammates to deploy with it" },
-      { text: "Traced failed media uploads to storage permissions" },
-      { text: "Terraform changes for staging and production" },
-      { text: "Got a build running again after a network block" },
+      { text: "Set up a build and deploy pipeline, and trained two teammates to use it" },
+      { text: "Recovered a blocked build by splitting it across two runners" },
+      { text: "Moved a website from Node.js 20 to 24" },
+      { text: "Unit, regression and end-to-end tests" },
+    ],
+  },
+  {
+    code: "C1",
+    mark: "AWS",
+    name: "Cloud and reliability",
+    line: "Check first. Then change.",
+    text: "AWS storage, permissions and servers, plus root-cause work when something breaks.",
+    done: [
+      { text: "Traced failed uploads to S3 permissions, and fixed them with Terraform in staging and production" },
+      { text: "Held a new server out of traffic until it was checked" },
+      { text: "Set up NGINX timeouts, a reverse proxy and API gateway routes" },
+      { text: "Found why a page preview never loaded, and fixed WordPress under PHP 8.3" },
     ],
   },
 ];

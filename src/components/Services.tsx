@@ -42,10 +42,11 @@ export function Services() {
           ))}
         </div>
         <div className="slips">
-          {services.map(({ code, text, done }, i) => (
+          {services.map(({ code, line, text, done }, i) => (
             <div key={code} className="slip" role="tabpanel" id={`slip-${code}`} aria-labelledby={`service-${code}`} data-on={i === on || undefined}>
+              <h3>{line}</h3>
               <p>{text}</p>
-              <h3>Done so far</h3>
+              <h4>Done so far</h4>
               <ul>
                 {done.map(({ text, link }) => (
                   <li key={text}>{link && <><Link href={link.href}>{link.label}</Link>: </>}{text}</li>

@@ -11,15 +11,15 @@
 .services .trail { right: calc(50% - 0.337 * var(--m)); bottom: auto; left: auto; height: calc(52px + 1.1 * var(--name) + 1.14 * var(--m)); }
 
 .machine { position: relative; display: block; width: var(--m); height: auto; margin: 18px auto 0; font-family: var(--anton); text-anchor: middle; user-select: none; }
-.thing { transform: translate(var(--x), var(--y)); cursor: pointer; }
+.thing { transform: translate(var(--x), var(--y)) scale(0.8); cursor: pointer; }
 .thing-in { animation: restock 0.3s ease-out backwards; transition: translate 0.2s ease-out; }
 .thing:hover .thing-in { translate: 0 -8px; }
 @keyframes restock { from { opacity: 0; } }
 /* Pushed off the shelf, down behind the front, and one small bounce in the tray. */
 .dropped { transform: translate(var(--x), 768px) scale(0.84); animation: drop 0.85s linear; }
 @keyframes drop {
-  0% { transform: translate(var(--x), var(--y)); animation-timing-function: ease-out; }
-  28% { transform: translate(var(--x), calc(var(--y) + 6px)) scale(1.07); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  0% { transform: translate(var(--x), var(--y)) scale(0.8); animation-timing-function: ease-out; }
+  28% { transform: translate(var(--x), calc(var(--y) + 6px)) scale(0.86); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
   72% { transform: translate(var(--x), 768px) scale(0.84); animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); }
   85% { transform: translate(var(--x), 752px) scale(0.84) rotate(-2deg); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
   100% { transform: translate(var(--x), 768px) scale(0.84); }
@@ -33,7 +33,7 @@
 
 .order { position: relative; margin-top: 24px; }
 .codes { border-bottom: 2px solid; }
-.codes button { display: flex; width: 100%; min-height: 48px; padding-block: 7px; border-top: 2px solid var(--paper); font: 400 min(25px, 6.4vw)/1.3 var(--anton); text-align: left; text-transform: uppercase; cursor: pointer; }
+.codes button { display: flex; width: 100%; min-height: 48px; padding-block: 7px; border-top: 2px solid var(--paper); font: 400 min(25px, 5.7vw)/1.3 var(--anton); text-align: left; text-transform: uppercase; cursor: pointer; }
 .codes span { flex: none; width: 1.95em; }
 .codes button:hover { color: #fff; }
 .codes button[aria-selected="true"] { color: var(--ink); }
@@ -44,14 +44,16 @@
 @keyframes print { from { clip-path: inset(0 0 100%); } }
 .slip :focus-visible { outline-color: var(--red); }
 .slip p { text-wrap: pretty; }
-.slip h3 { margin-top: 12px; font: 600 1em/1.38 var(--sans); text-transform: none; }
-.slip li { padding-block: 5px; border-bottom: 1px solid var(--hairline); text-wrap: pretty; }
+.slip h3 { font-size: 22px; line-height: 1.25; text-wrap: balance; }
+.slip p { margin-top: 6px; }
+.slip h4 { margin-top: 10px; font: 600 1em/1.38 var(--sans); }
+.slip li { padding-block: 0.25em; border-bottom: 1px solid var(--hairline); text-wrap: pretty; }
 .slip li:last-child { border: 0; padding-bottom: 0; }
 .slip a { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
 .slip a:hover { color: var(--red); }
 
 .services[data-waiting]:not([data-used]) {
-  .dropped { transform: translate(var(--x), var(--y)); animation: none; }
+  .dropped { transform: translate(var(--x), var(--y)) scale(0.8); animation: none; }
   .slip { clip-path: inset(0 0 100%); animation: none; }
   .display { display: none; }
   .display-empty { display: inline; }
@@ -75,13 +77,14 @@
 
 @media (min-width: 900px) {
   /* One screen: the name above the buttons, the machine beside them. */
-  .services { --m: calc(392 * var(--h)); display: grid; grid-template: auto 1fr / 1fr var(--m); column-gap: calc(34 * var(--u)); min-height: min(100svh, 515 * var(--u)); padding-block: calc(30 * var(--h)) 0; overflow: clip; }
+  .services { --m: calc(392 * var(--h)); display: grid; grid-template: auto 1fr / 1fr var(--m); column-gap: calc(34 * var(--u)); min-height: min(100svh, 515 * var(--u)); padding-block: calc(24 * var(--h)) 0; overflow: clip; }
   .services .trail { right: calc(var(--gutter) + 0.163 * var(--m)); bottom: 0; height: auto; }
-  .services h2 { font-size: calc(96 * var(--h)); line-height: 1.12; }
+  .services h2 { font-size: calc(80 * var(--h)); line-height: 1.1; }
   .machine { grid-area: 1 / 2 / 3; align-self: end; margin: 0 0 calc(-8 * var(--h)); }
-  .order { align-self: end; margin-top: calc(16 * var(--h)); padding-bottom: calc(30 * var(--h)); }
-  .codes button { min-height: 44px; padding-block: calc(4.5 * var(--h)); font-size: calc(21 * var(--h)); }
-  .slips { margin-top: calc(12 * var(--h)); font-size: clamp(15px, 12.2 * var(--h), 24px); }
+  .order { align-self: end; margin-top: calc(10 * var(--h)); padding-bottom: calc(22 * var(--h)); }
+  .codes button { min-height: 44px; padding-block: calc(2.5 * var(--h)); font-size: calc(17.5 * var(--h)); }
+  .slips { margin-top: calc(12 * var(--h)); font-size: clamp(14px, 10.4 * var(--h), 21px); }
+  .slip h3 { font-size: calc(17 * var(--h)); }
   .slip { padding: calc(10 * var(--h)) calc(13 * var(--h)) calc(16 * var(--h)); }
 
   .background { padding-block: calc(40 * var(--u)) calc(48 * var(--u)); }
