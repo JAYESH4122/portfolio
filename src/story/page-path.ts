@@ -89,6 +89,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   const skills = all(".skills");
   const [track] = all(".rip-track");
   const [press] = all(".work-stamp .stamp");
+  /** The lines down the sections between the stamp and Contact. */
+  const trails = all(".trail");
   const [landing] = all(".landing");
   const [calling] = all(".calling");
 
@@ -166,8 +168,17 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   go(...tear(outside - sheet.left));
   go(outside, last[1]);
   go(...last);
+  // Along the top of each section to its line, and down that.
+  const lines = trails.map((trail) => ({ trail, ...box(trail, true), edge: box(trail.closest("section")!, true).top }));
+  let beside = last[0];
+  for (const line of lines) {
+    go(beside, line.edge);
+    go(line.left, line.edge);
+    go(line.left, line.bottom);
+    beside = line.left;
+  }
   const above = box(contact, true).top;
-  go(last[0], above);
+  go(beside, above);
   go(end[0], above);
   go(...end);
 
@@ -206,6 +217,11 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
   // Scraps fly wherever it crosses from one project to the next.
   const holes = held ? [0.12, 0.3, 0.5, 0.7, 0.88].map((share) => ({ distance: enter + (exit - enter) * share })) : [];
   const pressed = mark(last, seen(last[1], 0.72));
+  const drawn = lines.map(({ trail, left, top, bottom }) => {
+    const range = [mark([left, top], seen(top, 0.6)), mark([left, bottom], seen(bottom, 0.66))];
+    const stops = [...trail.parentElement!.querySelectorAll<HTMLElement>(".stop")].map((stop) => ({ stop, at: range[0] + box(stop, true).bottom - top }));
+    return { trail, range, stops };
+  });
   marks.push({ distance: route.length, scroll: Math.min(furthest - 26, seen(end[1], 0.78)), y: end[1] });
   // Nothing happens before it can be seen, and nothing moves faster than the eye follows.
   marks.forEach((item, i) => {
@@ -229,8 +245,8 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
     { from: lerp(rule ? rule[1] + 60 : draw[1][1], enter, 0.12), to: lerp(rule ? rule[1] + 60 : draw[1][1], enter, 0.8), halves: 1 },
     // Out of sight, beside the window.
     { from: exit + 110, to: exit + 330, halves: 1 },
-    // Off the stamp.
-    { from: pressed + 30, to: lerp(pressed, route.length, 0.62), halves: 2 },
+    // Off the stamp, from one line to the next, and off the last one.
+    ...[pressed, ...drawn.map(({ range }) => range[1])].map((left, i) => ({ from: left + 30, to: drawn[i] ? lerp(left, drawn[i].range[0], 0.85) : lerp(left, route.length, 0.62), halves: 2 })),
       // Without room it stays down. The single half turns always happen: they say which side is up.
   ].filter(({ from, to, halves }) => halves === 1 || to - from > 90);
   const turned = (distance: number) => {
@@ -289,6 +305,10 @@ export function createPagePath(start: Point, startScroll: number, bulletLength: 
         if (track.dataset.tip !== text) track.dataset.tip = text;
       }
       write(press, "--press", settle(nose, pressed - 40, pressed + 50));
+      for (const { trail, range, stops } of drawn) {
+        write(trail, "--draw", Math.min(1, Math.max(0, (nose - range[0]) / (range[1] - range[0]))));
+        for (const { stop, at } of stops) write(stop, "--press", settle(nose, at - 30, at + 60));
+      }
       const landed = distance >= route.length - 0.5;
       // The calling card takes the place of the flying one, and turns over.
       const card = !landed ? "away" : scroll < turning ? "back" : undefined;

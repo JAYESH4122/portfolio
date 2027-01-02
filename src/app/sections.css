@@ -1,0 +1,46 @@
+/* ---------- What I can help with, and where I come from ---------- */
+
+/* The line the card draws. story/page-path.ts sets --draw; without the scene it is simply there. */
+.trail { position: absolute; inset-block: 0; left: 0; width: 1px; background: currentColor; transform: scaleY(var(--draw, 1)); transform-origin: 0 0; }
+
+/* On the same black as the stamp before it, so "The next one is yours" runs on into it. */
+.services { padding: 34px var(--gutter) 64px; background: var(--ink); color: var(--paper); }
+.services :focus-visible { outline-color: var(--paper); }
+.services-page, .background-page { position: relative; padding-left: 20px; }
+.services :is(h2, h3) { font-size: min(38px, 9vw); line-height: 1.12; }
+.services ul { display: grid; gap: 34px; margin-top: 34px; }
+.services li p { max-width: 34em; margin-top: 8px; text-wrap: pretty; }
+.services .stop { color: var(--red); display: inline-block; opacity: min(1, var(--press, 1)); transform: scale(calc(2.6 - 1.6 * var(--press, 1))); transform-origin: 50% 82%; }
+.services .text-link { margin-top: 2px; }
+
+.background { padding: 52px var(--gutter) 64px; }
+.background h2 { font-size: min(38px, 9vw); line-height: 1.12; }
+.background ol { display: grid; gap: 30px; margin-top: 20px; }
+.education { margin-top: 48px; }
+.years { font: 400 24px/1.3 var(--anton); text-transform: uppercase; }
+.background h3 { font: 600 1.12em/1.35 var(--sans); text-transform: none; }
+.entry-text { max-width: 34em; margin-top: 8px; text-wrap: pretty; }
+
+@media (min-width: 900px) {
+  /* The columns of About, so the lines down the page stand under each other. */
+  .services { padding-block: calc(30 * var(--u)) calc(44 * var(--u)); }
+  .services-page { display: grid; grid-template-columns: calc(322 * var(--u)) 1fr; padding-left: 0; }
+  .services .trail { left: calc(322 * var(--u)); }
+  .services :is(h2, h3), .background h2 { font-size: calc(40 * var(--u)); line-height: calc(46 * var(--u)); }
+  /* It keeps level with the card and comes to rest beside the last service, two lines of text above the end. */
+  .services h2 { position: sticky; top: 55svh; align-self: start; margin-bottom: calc(3 * var(--u) + 2.76 * var(--text)); }
+  .services ul { gap: calc(24 * var(--u)); margin-top: 0; padding-left: calc(24 * var(--u)); }
+  .services li { display: grid; grid-template-columns: calc(202 * var(--u)) 1fr; column-gap: calc(15 * var(--u)); align-items: start; }
+  .services h3 { grid-column: 1 / -1; }
+  .services li p { margin-top: calc(3 * var(--u)); }
+  .services .text-link { min-height: 44px; margin-top: calc(3 * var(--u) - 10px); }
+
+  .background { padding-block: calc(40 * var(--u)) calc(48 * var(--u)); }
+  .background-page { display: grid; grid-template-columns: calc(548 * var(--u)) 1fr; padding-left: 0; }
+  .background .trail { left: calc(548 * var(--u)); }
+  .background ol { gap: calc(24 * var(--u)); margin-top: calc(16 * var(--u)); }
+  .jobs li { display: grid; grid-template-columns: calc(322 * var(--u)) 1fr; padding-right: calc(20 * var(--u)); }
+  .education { margin-top: 0; padding-left: max(32px, 20 * var(--u)); }
+  .years { font-size: calc(26 * var(--u)); line-height: calc(30 * var(--u)); }
+  .education .years { margin-bottom: calc(6 * var(--u)); }
+}

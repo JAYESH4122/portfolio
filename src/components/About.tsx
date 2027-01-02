@@ -9,7 +9,7 @@ export function About() {
         <h2 id="about-title">
           {site.manifesto.map((line) => <span key={line}>{line} </span>)}
         </h2>
-        <p className="body">{site.about}</p>
+        <p className="body">{site.story}</p>
       </div>
       <div className="expertise" id="expertise">
         {skillGroups.map(({ title, skills }) => (
